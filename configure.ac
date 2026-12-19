@@ -275,7 +275,10 @@ AC_CHECK_FUNCS([strcasecmp strncasecmp strspn strtoul])
 AC_CHECK_FUNCS([gethostbyname inet_ntoa select strrchr strstr strtol])
 
 AC_REPLACE_FUNCS([getopt_long_only strncasecmp])
-AC_REPLACE_FUNCS([__ns_initparse __ns_name_uncompress __ns_msg_getflag])
+dnl Modern resolvers export public names without the __ prefix.
+AC_CHECK_FUNC([ns_initparse], [], [AC_REPLACE_FUNCS([__ns_initparse])])
+AC_CHECK_FUNC([ns_name_uncompress], [], [AC_REPLACE_FUNCS([__ns_name_uncompress])])
+AC_CHECK_FUNC([ns_msg_getflag], [], [AC_REPLACE_FUNCS([__ns_msg_getflag])])
 dnl Magnus Holmgren says this avoids linking a private function
 AC_LIBOBJ([__ns_get16])
 
