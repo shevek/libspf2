@@ -80,14 +80,6 @@
 
 #include <sys/types.h>
 
-#ifdef HAVE_PWD_H
-#include <pwd.h>
-#endif
-
-#ifdef HAVE_GRP_H
-#include <grp.h>
-#endif
-
 #ifdef HAVE_GETOPT_LONG_ONLY
 #define _GNU_SOURCE
 #include <getopt.h>
@@ -135,19 +127,6 @@ struct _config_t {
 	int		 tcpport;
 	int		 udpport;
 	char	*path;
-#ifdef HAVE_PWD_H
-	uid_t	 pathuser;
-#endif
-#ifdef HAVE_GRP_H
-	gid_t	 pathgroup;
-#endif
-	int		 pathmode;
-#ifdef HAVE_PWD_H
-	uid_t	 setuser;
-#endif
-#ifdef HAVE_GRP_H
-	gid_t	 setgroup;
-#endif
 
 	int		 debug;
 	bool	 sec_mx;
@@ -426,19 +405,11 @@ static const struct option longopts[] = {
 	{ "tcpport",	required_argument,	NULL,	't', },
 	{ "udpport",	required_argument,	NULL,	'p', },
 	{ "path",		required_argument,	NULL,	'f', },
-#ifdef HAVE_PWD_H
 	{ "pathuser",	required_argument,	NULL,	'x', },
-#endif
-#ifdef HAVE_GRP_H
 	{ "pathgroup",	required_argument,	NULL,	'y', },
-#endif
 	{ "pathmode",	required_argument,	NULL,	'm', },
-#ifdef HAVE_PWD_H
 	{ "setuser",	required_argument,	NULL,	'u', },
-#endif
-#ifdef HAVE_GRP_H
 	{ "setgroup",	required_argument,	NULL,	'g', },
-#endif
 	{ "onerequest",	no_argument,		NULL,	'o', },
 	{ "help",       no_argument,		NULL,	'h', },
 	{ 0, 0, 0, 0 },
@@ -451,19 +422,6 @@ void usage (void) {
 	fprintf(stdout,"\t-tcpport\n");
 	fprintf(stdout,"\t-udpport\n");
 	fprintf(stdout,"\t-path\n");
-#ifdef HAVE_PWD_H
-	fprintf(stdout,"\t-pathuser\n");
-#endif
-#ifdef HAVE_GRP_H
-	fprintf(stdout,"\t-pathgroup\n");
-#endif
-	fprintf(stdout,"\t-pathmode\n");
-#ifdef HAVE_PWD_H
-	fprintf(stdout,"\t-setuser\n");
-#endif
-#ifdef HAVE_GRP_H
-	fprintf(stdout,"\t-setgroup\n");
-#endif
 	fprintf(stdout,"\t-onerequest\n");
 	fprintf(stdout,"\t-help\n");
 
@@ -471,45 +429,11 @@ void usage (void) {
 
 #define DIE(x) do { fprintf(stderr, "%s\n", x); exit(1); } while(0)
 
-#ifdef HAVE_PWD_H
-static gid_t
-daemon_get_user(const char *arg)
-{
-	struct passwd	*pwd;
-	if (isdigit(arg[0]))
-		pwd = getpwuid(atol(arg));
-	else
-		pwd = getpwnam(arg);
-	if (pwd == NULL) {
-		fprintf(stderr, "Failed to find user %s\n", arg);
-		DIE("Unknown user");
-	}
-	return pwd->pw_uid;
-}
-#endif
-
-#ifdef HAVE_GRP_H
-static gid_t
-daemon_get_group(const char *arg)
-{
-	struct group	*grp;
-	if (isdigit(arg[0]))
-		grp = getgrgid(atol(arg));
-	else
-		grp = getgrnam(arg);
-	if (grp == NULL) {
-		fprintf(stderr, "Failed to find user %s\n", arg);
-		DIE("Unknown group");
-	}
-	return grp->gr_gid;
-}
-#endif
-
 static void
 daemon_config(int argc, char *argv[])
 {
 	int		 idx;
-	char	 c;
+	int		 c;
 
 	memset(&spfd_config, 0, sizeof(spfd_config));
 
@@ -531,31 +455,12 @@ daemon_config(int argc, char *argv[])
 				spfd_config.debug = atol(optarg);
 				break;
 
-#ifdef HAVE_PWD_H
 			case 'x':
-				spfd_config.pathuser = daemon_get_user(optarg);
-				break;
-#endif
-#ifdef HAVE_GRP_H
 			case 'y':
-				spfd_config.pathgroup = daemon_get_group(optarg);
-				break;
-#endif
-
 			case 'm':
-				spfd_config.pathmode = atol(optarg);
-				break;
-
-#ifdef HAVE_PWD_H
 			case 'u':
-				spfd_config.setuser = daemon_get_user(optarg);
-				break;
-#endif
-#ifdef HAVE_GRP_H
 			case 'g':
-				spfd_config.setgroup = daemon_get_group(optarg);
-				break;
-#endif
+				DIE("Unsupported privilege or socket permission option");
 			case 'o':
 				spfd_config.onerequest = 1;
 				fprintf(stdout, "One request mode\n");
