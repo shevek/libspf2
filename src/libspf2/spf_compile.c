@@ -134,7 +134,7 @@ SPF_c_parse_cidr_ip6(SPF_response_t *spf_response,
 				unsigned char *maskp,
 				const char *src)
 {
-	int		 mask;
+	unsigned long mask;
 
 	/*
 	if (spf_server->debug > 2)
@@ -176,7 +176,7 @@ SPF_c_parse_cidr_ip4(SPF_response_t *spf_response,
 				unsigned char *maskp,
 				const char *src)
 {
-	int		 mask;
+	unsigned long mask;
 
 	/*
 	if (spf_server->debug > 2)
@@ -518,6 +518,7 @@ SPF_c_parse_macro(SPF_server_t *spf_server,
 			/* Generic parsing iterators and boundaries */
 	size_t				 idx;
 	size_t				 len;
+	const char *percent;
 			/* For parsing strings. */
 	char				*dst;
 	size_t				 ds_avail;
@@ -545,9 +546,10 @@ SPF_c_parse_macro(SPF_server_t *spf_server,
 	while (idx < src_len) {
 		if (spf_server->debug > 3)
 			SPF_debugf("Current data is at %p", data);
-		/* Either the unit is terminated by a space, or we hit a %.
-		 * We should only hit a space if we run past src_len. */
-		len = strcspn(&src[idx], " %");	// XXX Also tab?
+		/* The caller supplies the unit length. Explanation text can
+		 * contain literal spaces, so only a percent begins an escape. */
+		percent = memchr(src + idx, '%', src_len - idx);
+		len = percent ? (size_t)(percent - (src + idx)) : src_len - idx;
 		if (len > 0) {				/* An optimisation */
 			/* Don't over-run into the CIDR. */
 			if (idx + len > src_len)
@@ -572,12 +574,12 @@ SPF_c_parse_macro(SPF_server_t *spf_server,
 		if (idx == src_len)
 			break;
 
-		/* Now, we must have a %-escape code, since if we hit a
-		 * space, then we are at the end.
-		 * Incrementing idx consumes the % we hit first, and then
-		 * we switch on the following character, which also
-		 * increments idx. */
+		/* RFC 7208 section 7.3 requires a complete escape. */
 		idx++;
+		if (idx == src_len)
+			return SPF_response_add_error_ptr(spf_response,
+					SPF_E_INVALID_ESC, NULL, src + idx - 1,
+					"Invalid macro escape");
 		switch (src[idx]) {
 		case '%':
 			if (spf_server->debug > 3)
@@ -607,16 +609,9 @@ SPF_c_parse_macro(SPF_server_t *spf_server,
 			break;
 
 		default:
-			if (spf_server->debug > 3)
-				SPF_debugf("Adding illegal %%-follower '%c' at %d",
-				src[idx], idx);
-			/* SPF spec says to treat it as a literal, not
-			 * SPF_E_INVALID_ESC */
-			/* FIXME   issue a warning? */
-			SPF_ENSURE_STRING_AVAIL(1);
-			*dst++ = '%';
-			ds_len++;
-			break;
+			return SPF_response_add_error_ptr(spf_response,
+					SPF_E_INVALID_ESC, NULL, src + idx - 1,
+					"Invalid macro escape");
 
 		case '{':  /*vi:}*/
 			SPF_FINI_STRING_LITERAL();

@@ -156,6 +156,7 @@ struct SPF_dns_server_struct
 
 
 void			 SPF_dns_free( SPF_dns_server_t *spf_dns_server );
+/* Forward and reverse lookups return NULL on allocation failure. */
 SPF_dns_rr_t	*SPF_dns_lookup( SPF_dns_server_t *spf_dns_server,
 			      const char *domain, ns_type rr_type,
 			      int should_cache );

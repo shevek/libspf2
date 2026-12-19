@@ -32,16 +32,7 @@
 #ifdef HAVE_MEMORY_H
 #include <memory.h>
 #endif
-#if TIME_WITH_SYS_TIME
-# include <sys/time.h>
-# include <time.h>
-#else
-# if HAVE_SYS_TIME_H
-#  include <sys/time.h>
-# else
-#  include <time.h>
-# endif
-#endif
+#include <time.h>
 #ifdef HAVE_NETDB_H
 # include <netdb.h>
 #endif
@@ -271,8 +262,15 @@ SPF_dns_zone_add_str(SPF_dns_server_t *spf_dns_server,
 		case ns_t_mx:
 			/* Caller passes priority<sp>domain.  We don't use or
 			 * store priority, so discard it. */
-			while (isdigit(*data)) data++;
-			while (isspace(*data)) data++;
+			{
+				const char *p = data;
+				while (isdigit((unsigned char)*p)) p++;
+				/* A numeric first label is not an MX preference. */
+				if (p != data && isspace((unsigned char)*p)) {
+					while (isspace((unsigned char)*p)) p++;
+					data = p;
+				}
+			}
 			SPF_RR_TRY_REALLOC(spfrr, cnt, strlen( data ) + 1);
 			strcpy( spfrr->rr[cnt]->mx, data );
 			break;

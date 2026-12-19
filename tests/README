@@ -108,3 +108,44 @@ run_many_live           This is a shell script that checks the
 
 run_single_rfc_examples This shell script checks the tests from the
                         rfc_examples.txt datafile, one query at a time.
+
+
+Running the regression suite
+----------------------------
+From a Git checkout, regenerate the build files with Autoconf, Automake
+and Libtool. The offline checks require Perl with Test::More and Python 3.
+The spfd test needs a UDP socket on loopback. No public DNS is required.
+
+    autoreconf -fi
+    ./configure
+    make
+    make -C tests check
+
+For the optional Perl bindings, configure with --enable-perl before
+building. On Linux, test the bindings against the in-tree library with
+
+    LD_LIBRARY_PATH="$PWD/src/libspf2/.libs" make -C perl test
+
+Run make -C tests check-live separately to query external DNS records.
+Each wrapper preserves Perl's exit status and writes the full diagnostic
+output to its own .out file. Historical assertion failures indicate work
+still needed on the fixtures or implementation; do not ignore them.
+
+Offline checks
+--------------
+
+The test resolver is a static zone. The run_single_tdns and
+run_many_tdns scripts run the static cases before the LIVE-DNS-ONLY
+marker in test_live.txt. They must not depend on current public DNS.
+The separate check-live target includes historical external DNS cases;
+those expectations may no longer hold.
+
+A spfquery-error line tests a rejected command-line configuration, not
+an SPF result. It checks the process status, stdout, and diagnostic
+context/code/detail. These configuration tests run as separate
+processes even when the ordinary requests are piped, because a bad
+configuration must terminate the process before accepting requests.
+
+File input treats consecutive whitespace as a single separator. The piped
+runner uses a one-shot query for requests with an omitted interior field
+or whitespace in a field, preserving the original command-line arguments.

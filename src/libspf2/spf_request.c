@@ -138,7 +138,7 @@ SPF_request_get_rec_dom(SPF_request_t *sr)
 int
 SPF_request_set_env_from(SPF_request_t *sr, const char *from)
 {
-	char	*cp;
+	const char	*cp;
 	size_t	 len;
 
 	SPF_ASSERT_NOTNULL(from);
@@ -246,7 +246,7 @@ SPF_request_query_record(SPF_request_t *spf_request,
 	if (err != SPF_E_SUCCESS) {
 		if (spf_record)
 			SPF_record_free(spf_record);
-		SPF_i_done(spf_response, spf_response->result, spf_response->reason, spf_response->err);
+		SPF_i_done(spf_response, spf_response->result, spf_response->reason, err);
 		return err;
 	}
 	/* Now, in theory, SPF_response_errors(spf_response) == 0 */
@@ -345,6 +345,9 @@ SPF_request_query_rcptto(SPF_request_t *spf_request,
 	SPF_record_t	*spf_record;
 	SPF_errcode_t	 err;
 	const char		*rcpt_to_dom;
+	const char *saved_cur_dom;
+	char *saved_rcpt_dom;
+	char saved_local_policy;
 	char			*record;
 	size_t			 len;
 
@@ -366,9 +369,15 @@ SPF_request_query_rcptto(SPF_request_t *spf_request,
 		rcpt_to_dom = rcpt_to;
 	else
 		rcpt_to_dom++;
-	spf_request->cur_dom = rcpt_to_dom;
 
-	len = sizeof(SPF_VER_STR) + 64 + strlen(rcpt_to_dom);
+	/* The domain is inserted literally into an SPF mechanism. */
+	len = strspn(rcpt_to_dom, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+			"abcdefghijklmnopqrstuvwxyz0123456789.-");
+	if (len == 0 || rcpt_to_dom[len] != '\0')
+		return SPF_i_done(*spf_responsep, SPF_RESULT_PERMERROR,
+				SPF_REASON_NONE, SPF_E_INVALID_CHAR);
+
+	len += sizeof(SPF_VER_STR) + 64;
 	record = malloc(len);
 	if (! record)
 		return SPF_E_NO_MEMORY;
@@ -377,6 +386,18 @@ SPF_request_query_rcptto(SPF_request_t *spf_request,
 					*spf_responsep, &spf_record,
 					record);
 	free(record);
-	return SPF_request_query_record(spf_request, *spf_responsep,
-					spf_record, err);
+	saved_cur_dom = spf_request->cur_dom;
+	saved_rcpt_dom = spf_request->rcpt_to_dom;
+	saved_local_policy = spf_request->use_local_policy;
+	spf_request->cur_dom = rcpt_to_dom;
+	spf_request->rcpt_to_dom = (char *)rcpt_to_dom;
+	spf_request->use_local_policy = 0;
+	err = SPF_request_query_record(spf_request, *spf_responsep, spf_record, err);
+	if (err == SPF_E_SUCCESS &&
+			SPF_response_result(*spf_responsep) == SPF_RESULT_PASS)
+		SPF_i_done(*spf_responsep, SPF_RESULT_PASS, SPF_REASON_2MX, err);
+	spf_request->cur_dom = saved_cur_dom;
+	spf_request->rcpt_to_dom = saved_rcpt_dom;
+	spf_request->use_local_policy = saved_local_policy;
+	return err;
 }

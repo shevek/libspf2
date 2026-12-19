@@ -197,8 +197,10 @@ SPF_response_add_error_v(SPF_response_t *rp,
 
 	if (!format)
 		format = SPF_strerror(code);
-    size = vsnprintf(buf, sizeof(buf), format, ap);
-	if (text != NULL) {
+	size = vsnprintf(buf, sizeof(buf), format, ap);
+	if (size < 0)
+		buf[0] = '\0';
+	else if (text != NULL && (size_t)size < sizeof(buf)) {
 		snprintf(&buf[size], sizeof(buf) - size,
 				" near '%.12s'", &text[idx]);
 	}

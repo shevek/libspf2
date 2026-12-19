@@ -76,7 +76,11 @@ SPF_i_set_explanation(SPF_response_t *spf_response)
 		return err;
 	}
 
-	spf_response->explanation = buf;
+	/* Keep DNS explanations on one line even without strict sanitizing. */
+	for (char *p = buf; *p; p++)
+		if ((unsigned char)*p < 0x20 || *p == 0x7f)
+			*p = '?';
+	spf_response->explanation = SPF_sanitize(spf_server, buf);
 
 	return SPF_E_SUCCESS;
 }
@@ -597,6 +601,7 @@ SPF_record_interpret(SPF_record_t *spf_record,
 
 	/* Where to insert the local policy (whitelist) */
 	SPF_mech_t		*local_policy;	/* Not the local policy */
+	char saved_local_policy;
 	int				 found_all;		/* A crappy temporary. */
 
 	char			*buf = NULL;
@@ -718,7 +723,15 @@ SPF_record_interpret(SPF_record_t *spf_record,
 	 * evaluate the mechanisms
 	 */
 
-#define SPF_ADD_DNS_MECH() do { spf_response->num_dns_mech++; } while(0)
+/* Charge only DNS terms, before expanding or looking them up. */
+#define SPF_ADD_DNS_MECH() \
+	do { \
+		if (spf_response->num_dns_mech >= spf_server->max_dns_mech) { \
+			SPF_FREE_LOOKUP_DATA(); \
+			return DONE_PERMERR(SPF_E_BIG_DNS); \
+		} \
+		spf_response->num_dns_mech++; \
+	} while (0)
 
 #define SPF_MAYBE_SKIP_CIDR() \
 	do { \
@@ -755,13 +768,6 @@ SPF_record_interpret(SPF_record_t *spf_record,
 	mech = spf_record->mech_first;
 	for (m = 0; m < spf_record->num_mech; m++) {
 
-		/* This is as good a place as any. */
-		/* XXX Rip this out and put it into a macro which can go into inner loops. */
-		if (spf_response->num_dns_mech > spf_server->max_dns_mech) {
-			SPF_FREE_LOOKUP_DATA();
-			return DONE(SPF_RESULT_PERMERROR, SPF_REASON_NONE, SPF_E_BIG_DNS);
-		}
-
 		data = SPF_mech_data(mech);
 		data_end = SPF_mech_end_data(mech);
 
@@ -777,6 +783,10 @@ SPF_record_interpret(SPF_record_t *spf_record,
 				fetch_ns_type = ns_t_aaaa;
 
 			rr_a = SPF_dns_lookup(resolver, lookup, fetch_ns_type, TRUE);
+			if (!rr_a) {
+				SPF_FREE_LOOKUP_DATA();
+				return DONE_TEMPERR(SPF_E_NO_MEMORY);
+			}
 
 			if (spf_server->debug)
 				SPF_debugf("found %d A records for %s  (herrno: %d)",
@@ -818,6 +828,10 @@ SPF_record_interpret(SPF_record_t *spf_record,
 			SPF_GET_LOOKUP_DATA();
 
 			rr_mx = SPF_dns_lookup(resolver, lookup, ns_t_mx, TRUE);
+			if (!rr_mx) {
+				SPF_FREE_LOOKUP_DATA();
+				return DONE_TEMPERR(SPF_E_NO_MEMORY);
+			}
 
 			if (spf_server->debug)
 				SPF_debugf("found %d MX records for %s  (herrno: %d)",
@@ -849,6 +863,11 @@ SPF_record_interpret(SPF_record_t *spf_record,
 
 				rr_a = SPF_dns_lookup(resolver, rr_mx->rr[j]->mx,
 									   fetch_ns_type, TRUE );
+				if (!rr_a) {
+					SPF_dns_rr_free(rr_mx);
+					SPF_FREE_LOOKUP_DATA();
+					return DONE_TEMPERR(SPF_E_NO_MEMORY);
+				}
 
 				if (spf_server->debug)
 					SPF_debugf("%d: found %d A records for %s  (herrno: %d)",
@@ -903,6 +922,10 @@ SPF_record_interpret(SPF_record_t *spf_record,
 			if (spf_request->client_ver == AF_INET) {
 				rr_ptr = SPF_dns_rlookup(resolver,
 								spf_request->ipv4, ns_t_ptr, TRUE);
+				if (!rr_ptr) {
+					SPF_FREE_LOOKUP_DATA();
+					return DONE_TEMPERR(SPF_E_NO_MEMORY);
+				}
 
 				if (spf_server->debug) {
 					INET_NTOP(AF_INET, &spf_request->ipv4.s_addr,
@@ -931,6 +954,11 @@ SPF_record_interpret(SPF_record_t *spf_record,
 
 					rr_a = SPF_dns_lookup(resolver,
 							rr_ptr->rr[i]->ptr, ns_t_a, TRUE);
+					if (!rr_a) {
+						SPF_dns_rr_free(rr_ptr);
+						SPF_FREE_LOOKUP_DATA();
+						return DONE_TEMPERR(SPF_E_NO_MEMORY);
+					}
 
 					if (spf_server->debug)
 						SPF_debugf( "%d:  found %d A records for %s  (herrno: %d)",
@@ -976,6 +1004,10 @@ SPF_record_interpret(SPF_record_t *spf_record,
 			else if ( spf_request->client_ver == AF_INET6 ) {
 				rr_ptr = SPF_dns_rlookup6(resolver,
 								spf_request->ipv6, ns_t_ptr, TRUE);
+				if (!rr_ptr) {
+					SPF_FREE_LOOKUP_DATA();
+					return DONE_TEMPERR(SPF_E_NO_MEMORY);
+				}
 
 				if ( spf_server->debug ) {
 					INET_NTOP( AF_INET6, &spf_request->ipv6.s6_addr,
@@ -1002,6 +1034,11 @@ SPF_record_interpret(SPF_record_t *spf_record,
 
 					rr_aaaa = SPF_dns_lookup(resolver,
 							rr_ptr->rr[i]->ptr, ns_t_aaaa, TRUE);
+					if (!rr_aaaa) {
+						SPF_dns_rr_free(rr_ptr);
+						SPF_FREE_LOOKUP_DATA();
+						return DONE_TEMPERR(SPF_E_NO_MEMORY);
+					}
 
 					if ( spf_server->debug )
 						SPF_debugf("%d:  found %d AAAA records for %s  (herrno: %d)",
@@ -1091,7 +1128,7 @@ SPF_record_interpret(SPF_record_t *spf_record,
 				if (spf_record_subr)
 					SPF_record_free(spf_record_subr);
 				SPF_FREE_LOOKUP_DATA();
-				if (err == SPF_E_DNS_ERROR)
+				if (err == SPF_E_DNS_ERROR || err == SPF_E_NO_MEMORY)
 					return DONE_TEMPERR( err );
 				else
 					return DONE_PERMERR( err );
@@ -1118,14 +1155,20 @@ SPF_record_interpret(SPF_record_t *spf_record,
 					SPF_FREE_LOOKUP_DATA();
 					return DONE_TEMPERR(SPF_E_NO_MEMORY);
 				}
+				/* Includes have their own result but share the DNS budget. */
+				spf_response->num_dns_mech = save_spf_response->num_dns_mech;
 				spf_response->spf_record_exp = spf_record;
 				SPF_ASSERT_NOTNULL(spf_response->spf_record_exp);
 			}
 			/*
 			 * find out whether this configuration passes
 			 */
+			saved_local_policy = spf_request->use_local_policy;
+			if (mech->mech_type == MECH_INCLUDE)
+				spf_request->use_local_policy = 0;
 			err = SPF_record_interpret(spf_record_subr,
 							spf_request, spf_response, depth + 1);
+			spf_request->use_local_policy = saved_local_policy;
 			spf_request->cur_dom = save_cur_dom;
 			/* Now, if we were a redirect, the child called done()
 			 * and used spf_record_exp. In that case, we need not
@@ -1149,6 +1192,7 @@ SPF_record_interpret(SPF_record_t *spf_record,
 				/* Set everything up properly again. */
 				spf_response_subr = spf_response;
 				spf_response = save_spf_response;
+				spf_response->num_dns_mech = spf_response_subr->num_dns_mech;
 				save_spf_response = NULL;
 
 				/* Rewrite according to prefix of include */
@@ -1225,6 +1269,10 @@ SPF_record_interpret(SPF_record_t *spf_record,
 			lookup = buf;
 
 			rr_a = SPF_dns_lookup(resolver, lookup, ns_t_a, FALSE );
+			if (!rr_a) {
+				SPF_FREE_LOOKUP_DATA();
+				return DONE_TEMPERR(SPF_E_NO_MEMORY);
+			}
 
 			if ( spf_server->debug )
 				SPF_debugf( "found %d A records for %s  (herrno: %d)",
@@ -1262,8 +1310,11 @@ SPF_record_interpret(SPF_record_t *spf_record,
 		 */
 
 		if ( mech == local_policy ) {
+			saved_local_policy = spf_request->use_local_policy;
+			spf_request->use_local_policy = 0;
 			err = SPF_record_interpret(spf_server->local_policy,
 							spf_request, spf_response, depth + 1);
+			spf_request->use_local_policy = saved_local_policy;
 
 			if ( spf_server->debug > 0 )
 				SPF_debugf( "local_policy:  executed SPF record:  %s  result: %s  reason: %s",
@@ -1271,9 +1322,11 @@ SPF_record_interpret(SPF_record_t *spf_record,
 							SPF_strresult( spf_response->result ),
 							SPF_strreason( spf_response->reason ) );
 
-			if (spf_response->result != SPF_RESULT_INVALID) {
+			/* Falling off the local policy is not a match. */
+			if (spf_response->reason != SPF_REASON_DEFAULT ||
+					spf_response->result != SPF_RESULT_NEUTRAL) {
 				SPF_FREE_LOOKUP_DATA();
-				return err;
+				return DONE(spf_response->result, SPF_REASON_LOCAL_POLICY, err);
 			}
 		}
 

@@ -32,16 +32,7 @@
 #ifdef HAVE_MEMORY_H
 #include <memory.h>
 #endif
-#if TIME_WITH_SYS_TIME
-# include <sys/time.h>
-# include <time.h>
-#else
-# if HAVE_SYS_TIME_H
-#  include <sys/time.h>
-# else
-#  include <time.h>
-# endif
-#endif
+#include <time.h>
 
 #ifdef HAVE_NETDB_H
 # include <netdb.h>
@@ -327,7 +318,7 @@ SPF_dns_cache_rr_fixup(SPF_dns_cache_config_t *spfhook,
 		char	*new_domain;
 		size_t	 new_len = strlen(domain) + 1;
 
-		if (cached_rr->domain_buf_len < new_len) {
+		if (cached_rr->domain == NULL || cached_rr->domain_buf_len < new_len) {
 			new_domain = realloc(cached_rr->domain, new_len);
 			if (new_domain == NULL)
 				return SPF_E_NO_MEMORY;
@@ -342,7 +333,7 @@ SPF_dns_cache_rr_fixup(SPF_dns_cache_config_t *spfhook,
 		cached_rr->ttl = spfhook->min_ttl;
 
     if ( cached_rr->ttl < spfhook->txt_ttl
-			&& cached_rr->rr_type == ns_t_txt || cached_rr->rr_type == ns_t_spf )
+			&& (cached_rr->rr_type == ns_t_txt || cached_rr->rr_type == ns_t_spf) )
 		cached_rr->ttl = spfhook->txt_ttl;
 
     if ( cached_rr->ttl < spfhook->err_ttl
@@ -407,6 +398,8 @@ SPF_dns_cache_lookup(SPF_dns_server_t *spf_dns_server,
 
 	rr = SPF_dns_lookup( spf_dns_server->layer_below,
 					domain, rr_type, should_cache );
+	if (!rr)
+		return NULL;
     if (spfhook->conserve_cache && !should_cache)
 		return rr;
 

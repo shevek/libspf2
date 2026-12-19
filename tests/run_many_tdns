@@ -1,5 +1,7 @@
 #!/bin/sh
 [ -z "$srcdir" ] && srcdir=.
+SPF_TEST_LOG=${SPF_TEST_LOG:-run_many_tdns.out}
+export SPF_TEST_LOG
 echo
 echo "Running piped tests using static test dns zone file..."
-exec $srcdir/run_single_live -test-opt="-dns=test"
+exec "$srcdir/test" test_live -pipe --offline -test-opt="-dns=test" "$@"

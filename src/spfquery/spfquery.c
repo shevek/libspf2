@@ -127,16 +127,20 @@
 	if (result == NULL) { \
 		result_len = 256 + n; \
 		result = malloc(result_len); \
+		if (!result) FAIL_ERROR; \
 		result[0] = '\0'; \
 	} \
 	else if (strlen(result) + n >= result_len) { \
 		result_len = result_len + (result_len >> 1) + 8 + n; \
-		result = realloc(result, result_len); \
+		char *tmp = realloc(result, result_len); \
+		if (!tmp) FAIL_ERROR; \
+		result = tmp; \
 	} \
 } while(0)
 #define APPEND_RESULT(n) do { \
 	partial_result = SPF_strresult(n); \
-	RESIZE_RESULT(strlen(partial_result)); \
+	RESIZE_RESULT(strlen(partial_result) + 2); \
+	if (*result) strcat(result, ","); \
 	strcat(result, partial_result); \
 } while(0)
 
@@ -151,6 +155,7 @@ static struct option long_options[] = {
 	{"rcpt-to", 1, 0, 'r'},
 
 	{"debug", 2, 0, 'd'},
+	{"dns", 1, 0, 256},
 	{"local", 1, 0, 'l'},
 	{"trusted", 1, 0, 't'},
 	{"guess", 1, 0, 'g'},
@@ -235,6 +240,7 @@ help()
 	"    -guess <SPF mechanisms>    Default checks if no SPF record is found.\n"
 	"    -default-explanation <str> Default explanation string to use.\n"
 	"    -max-lookup <number>       Maximum number of DNS lookups to allow\n"
+	"    -dns test                  Use the built-in offline test DNS zone.\n"
 	"    -sanitize <0|1>            Clean up invalid characters in output?\n"
 	"    -name <domain name>        The name of the system doing the SPF\n"
 	"                               checking\n"
@@ -262,17 +268,17 @@ response_print_errors(const char *context,
 	SPF_error_t		*spf_error;
 	int				 i;
 
-	printf("StartError\n");
+	fprintf(stderr, "StartError\n");
 
 	if (context != NULL)
-		printf("Context: %s\n", context);
+		fprintf(stderr, "Context: %s\n", context);
 	if (err != SPF_E_SUCCESS)
-		printf("ErrorCode: (%d) %s\n", err, SPF_strerror(err));
+		fprintf(stderr, "ErrorCode: (%d) %s\n", err, SPF_strerror(err));
 
 	if (spf_response != NULL) {
 		for (i = 0; i < SPF_response_messages(spf_response); i++) {
 			spf_error = SPF_response_message(spf_response, i);
-			printf( "%s: %s%s\n",
+			fprintf(stderr,  "%s: %s%s\n",
 					SPF_error_errorp(spf_error) ? "Error" : "Warning",
 					// SPF_error_code(spf_error),
 					// SPF_strerror(SPF_error_code(spf_error)),
@@ -283,9 +289,9 @@ response_print_errors(const char *context,
 		}
 	}
 	else {
-		printf("libspf2 gave a NULL spf_response\n");
+		fprintf(stderr, "libspf2 gave a NULL spf_response\n");
 	}
-	printf("EndError\n");
+	fprintf(stderr, "EndError\n");
 }
 
 static void
@@ -320,6 +326,7 @@ struct SPF_client_options_struct {
 	int			 max_lookup;
 	int			 sanitize;
 	int			 debug;
+	int                 test_dns;
 } SPF_client_options_t;
 
 typedef
@@ -336,11 +343,13 @@ int main( int argc, char *argv[] )
 	SPF_client_request_t	*req;
 
 	SPF_server_t	*spf_server = NULL;
+	SPF_dns_server_t *test_dns = NULL;
 	SPF_request_t	*spf_request = NULL;
 	SPF_response_t	*spf_response = NULL;
 	SPF_response_t	*spf_response_2mx = NULL;
 	SPF_response_t	*spf_response_fallback = NULL;
 	SPF_errcode_t	 err;
+	int localpolicy_ok = 0;
 
 	char			*opt_file = NULL;
 	int  			 opt_keep_comments = 0;
@@ -387,6 +396,14 @@ int main( int argc, char *argv[] )
 			break;
 
 		switch (c) {
+			case 256:
+				if (strcmp(optarg, "test") != 0) {
+					fprintf(stderr, "Unknown DNS mode: %s\n", optarg);
+					FAIL_ERROR;
+				}
+				opts->test_dns = 1;
+				break;
+
 			case 'f':
 				opt_file = optarg;
 				break;
@@ -496,7 +513,16 @@ int main( int argc, char *argv[] )
 	 * set up the SPF configuration
 	 */
 
-	spf_server = SPF_server_new(SPF_DNS_CACHE, opts->debug);
+	if (opts->test_dns) {
+		test_dns = SPF_dns_test_new(NULL, NULL, opts->debug);
+		if (!test_dns)
+			FAIL_ERROR;
+		spf_server = SPF_server_new_dns(test_dns, opts->debug);
+	}
+	else
+		spf_server = SPF_server_new(SPF_DNS_CACHE, opts->debug);
+	if (!spf_server)
+		FAIL_ERROR;
 
 	if ( opts->rec_dom )
 		SPF_server_set_rec_dom( spf_server, opts->rec_dom );
@@ -510,8 +536,10 @@ int main( int argc, char *argv[] )
 		if ( err ) {
 			response_print_errors("Error setting local policy",
 							spf_response, err);
-			WARN_ERROR;
+			FAIL_ERROR;
 		}
+		else
+			localpolicy_ok = 1;
 		FREE_RESPONSE(spf_response);
 	}
 
@@ -574,22 +602,26 @@ int main( int argc, char *argv[] )
 			}
 			req->ip = p;
 			p += strcspn( p, " \t\n" );
-			*p++ = '\0';
+			if (*p)
+				*p++ = '\0';
 
 			p += strspn( p, " \t\n" );
 			req->sender = p;
 			p += strcspn( p, " \t\n" );
-			*p++ = '\0';
+			if (*p)
+				*p++ = '\0';
 
 			p += strspn( p, " \t\n" );
 			req->helo = p;
 			p += strcspn( p, " \t\n" );
-			*p++ = '\0';
+			if (*p)
+				*p++ = '\0';
 
 			p += strspn( p, " \t\n" );
 			req->rcpt_to = p;
 			p += strcspn( p, " \t\n" );
-			*p++ = '\0';
+			if (*p)
+				*p++ = '\0';
 		}
 		else {
 			if ( done_once )
@@ -602,6 +634,9 @@ int main( int argc, char *argv[] )
 		FREE_RESPONSE(spf_response);
 
 		spf_request = SPF_request_new(spf_server);
+		if (!spf_request)
+			FAIL_ERROR;
+		spf_request->use_local_policy = localpolicy_ok;
 
 		if (SPF_request_set_ipv4_str(spf_request, req->ip)
 				&& SPF_request_set_ipv6_str(spf_request, req->ip)) {
@@ -626,46 +661,52 @@ int main( int argc, char *argv[] )
 			response_print("Main query", spf_response);
 		if (err) {
 			response_print_errors("Failed to query MAIL-FROM",
-							spf_response, err);
-			CONTINUE_ERROR;
+								spf_response, err);
+			if (!spf_response || SPF_response_result(spf_response) == SPF_RESULT_INVALID)
+				CONTINUE_ERROR;
 		}
 
 		if (result != NULL)
 			result[0] = '\0';
-		APPEND_RESULT(SPF_response_result(spf_response));
-		
-		if (req->rcpt_to != NULL  && *req->rcpt_to != '\0' ) {
+		/* Secondary-MX whitelisting is allowed only if every recipient
+		 * is covered.  A failed recipient must not be rescued by a later
+		 * successful one. The final result is the aggregate. */
+		if (req->rcpt_to != NULL && *req->rcpt_to != '\0') {
+			int all_pass = 1;
+			SPF_response_t *mx_pass = NULL;
+			SPF_result_t primary = SPF_response_result(spf_response);
 			p = req->rcpt_to;
-			p_end = p + strcspn(p, ",;");
-
-			/* This is some incarnation of 2mx mode. */
-			while (SPF_response_result(spf_response)!=SPF_RESULT_PASS) {
-				if (*p_end)
-					*p_end = '\0';
-				else
-					p_end = NULL;	/* Note this is last rcpt */
-
-				err = SPF_request_query_rcptto(spf_request,
-								&spf_response_2mx, p);
-				if (opts->debug)
-					response_print("2mx query", spf_response_2mx);
-				if (err) {
-					response_print_errors("Failed to query RCPT-TO",
-									spf_response, err);
-					CONTINUE_ERROR;
+			for (;;) {
+				p_end = p + strcspn(p, ",;");
+				char separator = *p_end;
+				*p_end = '\0';
+				if (primary != SPF_RESULT_PASS && all_pass) {
+					err = SPF_request_query_rcptto(spf_request,
+									&spf_response_2mx, p);
+					if (err || !spf_response_2mx ||
+							SPF_response_result(spf_response_2mx) != SPF_RESULT_PASS)
+						all_pass = 0;
+					else {
+						FREE_RESPONSE(mx_pass);
+						mx_pass = spf_response_2mx;
+						spf_response_2mx = NULL;
+					}
+					FREE_RESPONSE(spf_response_2mx);
 				}
-
-				/* append the result */
-				APPEND_RESULT(SPF_response_result(spf_response_2mx));
-
-				spf_response = SPF_response_combine(spf_response,
-								spf_response_2mx);
-
-				if (!p_end)
+				*p_end = separator;
+				APPEND_RESULT(all_pass ? SPF_RESULT_PASS : primary);
+				if (!separator)
 					break;
 				p = p_end + 1;
 			}
+			if (all_pass && mx_pass) {
+				FREE_RESPONSE(spf_response);
+				spf_response = mx_pass;
+			}
+			else
+				FREE_RESPONSE(mx_pass);
 		}
+		APPEND_RESULT(SPF_response_result(spf_response));
 
 		/* We now have an option to call SPF_request_query_fallback */
 		if (opts->fallback) {
@@ -703,6 +744,7 @@ int main( int argc, char *argv[] )
 	FREE_RESPONSE(spf_response);
 	FREE_REQUEST(spf_request);
 	FREE(spf_server, SPF_server_free);
+	FREE(test_dns, SPF_dns_free);
 
 	FREE(req, free);
 	FREE(opts, free);

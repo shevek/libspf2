@@ -35,16 +35,7 @@
 # endif
 #endif
 
-#if TIME_WITH_SYS_TIME
-# include <sys/time.h>
-# include <time.h>
-#else
-# if HAVE_SYS_TIME_H
-#  include <sys/time.h>
-# else
-#  include <time.h>
-# endif
-#endif
+#include <time.h>
 #ifdef HAVE_STRING_H
 #include <string.h>
 #endif
@@ -87,7 +78,6 @@ SPF_record_expand_data(SPF_server_t *spf_server,
 	SPF_data_t	*d, *data_end;
 
 	size_t		 len, label_len;
-	const char	*p_err;	// XXX Check this value, when returned.
 	char		*p, *p_end;
 	const char	*p_read;
 	const char	*p_read_end;
@@ -187,9 +177,8 @@ top:
 				continue;
 			}
 			if (spf_request->client_ver == AF_INET) {
-				p_err = inet_ntop(AF_INET, &spf_request->ipv4,
+				var = inet_ntop(AF_INET, &spf_request->ipv4,
 								   ip4_buf, sizeof(ip4_buf));
-				var = ip4_buf;
 			}
 			else if (spf_request->client_ver == AF_INET6) {
 				p2 = ip6_rbuf;
@@ -217,14 +206,12 @@ top:
 				continue;
 			}
 			if (spf_request->client_ver == AF_INET) {
-				p_err = inet_ntop(AF_INET, &spf_request->ipv4,
+				var = inet_ntop(AF_INET, &spf_request->ipv4,
 								   ip4_buf, sizeof(ip4_buf));
-				var = ip4_buf;
 			}
 			else if (spf_request->client_ver == AF_INET6) {
-				p_err = inet_ntop(AF_INET6, &spf_request->ipv6,
+				var = inet_ntop(AF_INET6, &spf_request->ipv6,
 								   ip6_buf, sizeof(ip6_buf));
-				var = ip6_buf;
 			}
 			break;
 
@@ -294,34 +281,22 @@ top:
 /* The following code confuses both me and Coverity. Shevek. */
 
 		if (d->dv.rev) {
-			p_read = p_read_end - 1;
-
-			while ( p_read >= var ) {
-				if ( SPF_delim_valid(d, *p_read) ) {
-					/* Subtract 1 because p_read points to delim, and
-					 * p_read_end points to the following delim. */
+			/* Scan backwards without ever forming a pointer before var.
+			 * Emit labels separated by dots, with the leftmost label last. */
+			p_read = p_read_end;
+			while (p_read > var) {
+				--p_read;
+				if (SPF_delim_valid(d, *p_read)) {
 					label_len = p_read_end - p_read - 1;
-					memcpy( p_write, p_read + 1, label_len );
+					memcpy(p_write, p_read + 1, label_len);
 					p_write += label_len;
 					*p_write++ = '.';
-
 					p_read_end = p_read;
 				}
-				p_read--;
 			}
-
-			/* Now p_read_end should point one before the start of the
-			 * string. p_read_end might also point there if the string
-			 * starts with a delimiter. */
-			if (p_read_end >= p_read) {
-				label_len = p_read_end - p_read - 1;
-				memcpy( p_write, p_read + 1, label_len );
-				p_write += label_len;
-				*p_write++ = '.';
-			}
-
-			/* p_write always points to the 'next' character. */
-			p_write--;
+			label_len = p_read_end - var;
+			memcpy(p_write, var, label_len);
+			p_write += label_len;
 			*p_write = '\0';
 		}
 		else {
@@ -344,20 +319,20 @@ top:
 
 		/* truncate, from the right hand side. */
 		if (d->dv.num_rhs > 0) {
-			p_read_end = munged_var + len;		/* const, at '\0' */
-			p_write = munged_var + len - 1;
+			p_read_end = munged_var + len;
+			p_write = munged_var + len;
 			num_found = 0;
 			while (p_write > munged_var) {
-				if (*p_write == '.')
-					num_found++;
-				if (num_found == d->dv.num_rhs)
+				--p_write;
+				if (*p_write == '.' && ++num_found == d->dv.num_rhs) {
+					/* Only discard a prefix if there are more labels
+					 * than requested. Otherwise keep the whole value. */
+					++p_write;
+					len = p_read_end - p_write;
+					memmove(munged_var, p_write, len + 1);
 					break;
-				p_write--;
+				}
 			}
-			p_write++;		/* Move to just after the '.' */
-			/* This moves the '\0' as well. */
-			len = p_read_end - p_write;
-			memmove(munged_var, p_write, len + 1);
 		}
 
 		var = munged_var;

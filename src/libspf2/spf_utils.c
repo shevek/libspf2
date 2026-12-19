@@ -25,6 +25,9 @@
 #include <memory.h>
 #endif
 
+#ifdef HAVE_STRING_H
+# include <string.h>       /* memset */
+#endif
 
 
 #include "spf.h"
