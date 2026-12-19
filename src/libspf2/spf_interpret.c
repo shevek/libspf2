@@ -76,7 +76,11 @@ SPF_i_set_explanation(SPF_response_t *spf_response)
 		return err;
 	}
 
-	spf_response->explanation = buf;
+	/* Keep DNS explanations on one line even without strict sanitizing. */
+	for (char *p = buf; *p; p++)
+		if ((unsigned char)*p < 0x20 || *p == 0x7f)
+			*p = '?';
+	spf_response->explanation = SPF_sanitize(spf_server, buf);
 
 	return SPF_E_SUCCESS;
 }

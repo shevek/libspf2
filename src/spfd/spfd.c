@@ -133,7 +133,6 @@ struct _config_t {
 	char	*fallback;
 
 	char	*rec_dom;
-	bool	 sanitize;
 	int		 max_lookup;
 	char	*localpolicy;
 	bool	 use_trusted;
@@ -594,11 +593,9 @@ daemon_init()
 		}
 	}
 
-	if (spfd_config.sanitize) {
-		UNLESS(SPF_server_set_sanitize(spf_server,
-						spfd_config.sanitize)) {
-			DIE("Failed to set server sanitize flag");
-		}
+	/* Each protocol field must fit on one line. */
+	UNLESS(SPF_server_set_sanitize(spf_server, 1)) {
+		DIE("Failed to set server sanitize flag");
 	}
 
 	if (spfd_config.max_lookup) {
