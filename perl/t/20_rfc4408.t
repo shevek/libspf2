@@ -1,22 +1,20 @@
 use strict;
 use warnings;
 use Test::More;
-eval "use Mail::SPF::Test";
-plan skip_all => "Mail::SPF::Test required for testing SPF code" if $@;
-use String::Escape qw(unquote);
+BEGIN {
+    eval { require Mail::SPF::Test; require String::Escape; 1 }
+        or plan skip_all => "Mail::SPF::Test and String::Escape required for RFC tests";
+}
 
 use Mail::SPF_XS qw(:all);
 
 my $suite = new_from_yaml_file Mail::SPF::Test('t/rfc4408-tests.yml');
 
-my $tests = 0;
-$tests += scalar($_->test_cases) * 2 foreach $suite->scenarios;
-plan tests => $tests;
 
 my $casename = undef;
 # $casename = 'alltimeout';
 # $casename = 'multispf2';
-$casename = 'nospace2';
+# Set a case name locally for investigation; run all cases by default.
 
 foreach my $scenario ($suite->scenarios) {
 	if ($casename) {
@@ -41,7 +39,7 @@ foreach my $scenario ($suite->scenarios) {
 		$server->resolver->add($record->name,
 				Net::DNS::typesbyname($type),
 				NETDB_SUCCESS,
-				unquote($record->rdatastr));
+				String::Escape::unquote($record->rdatastr));
 	}
 
 	foreach my $case ($scenario->test_cases) {
@@ -83,3 +81,5 @@ foreach my $scenario ($suite->scenarios) {
 #		ok($ok);
 	}
 }
+
+done_testing();

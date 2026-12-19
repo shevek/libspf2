@@ -108,3 +108,32 @@ run_many_live           This is a shell script that checks the
 
 run_single_rfc_examples This shell script checks the tests from the
                         rfc_examples.txt datafile, one query at a time.
+
+
+Running the regression suite
+----------------------------
+Run make check after building, or make -C tests check. The build checks
+use built-in DNS fixtures, not the network. Live DNS tests remain available
+via make -C tests check-live; their results depend on external DNS records.
+Each wrapper preserves Perl's exit status and writes the full diagnostic
+output to its own .out file. Historical assertion failures indicate work
+still needed on the fixtures or implementation; do not ignore them.
+
+Offline checks
+--------------
+
+The test resolver is a static zone. The run_single_tdns and
+run_many_tdns scripts run the static cases before the LIVE-DNS-ONLY
+marker in test_live.txt. They must not depend on current public DNS.
+The separate check-live target includes historical external DNS cases;
+those expectations may no longer hold.
+
+A spfquery-error line tests a rejected command-line configuration, not
+an SPF result. It checks the process status, stdout, and diagnostic
+context/code/detail. These configuration tests run as separate
+processes even when the ordinary requests are piped, because a bad
+configuration must terminate the process before accepting requests.
+
+File input treats consecutive whitespace as a single separator. The piped
+runner uses a one-shot query for requests with an omitted interior field
+or whitespace in a field, preserving the original command-line arguments.

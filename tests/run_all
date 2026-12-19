@@ -1,10 +1,8 @@
 #!/bin/sh
-srcdir="."
+srcdir=${srcdir:-.}
 export srcdir
-$srcdir/run_many_live
-$srcdir/run_many_tdns
-$srcdir/run_single_adopt_roll
-$srcdir/run_single_live
-$srcdir/run_single_parser
-$srcdir/run_single_rfc_examples
-$srcdir/run_single_tdns
+status=0
+for test in run_many_tdns run_single_adopt_roll run_single_parser run_single_rfc_examples run_single_tdns; do
+    "$srcdir/$test" || status=1
+done
+exit "$status"

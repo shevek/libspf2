@@ -2,7 +2,7 @@ AUTOMAKE_OPTIONS = foreign
 ACLOCAL_AMFLAGS = -I m4
 EXTRA_DIST		= bootstrap LICENSES INSTALL README TODO win32 perl
 
-SUBDIRS = src @PERL_SUBDIRS@
+SUBDIRS = src @PERL_SUBDIRS@ tests
 
 dist-hook:
 	@for file in $(EXTRA_DIST); do \
