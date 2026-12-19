@@ -6,7 +6,7 @@ AC_INIT([libspf2], [1.2.11], [libspf2@anarres.org])
 AC_CONFIG_AUX_DIR(config)
 AM_INIT_AUTOMAKE
 AC_CONFIG_SRCDIR([src/libspf2/spf_server.c])
-AM_CONFIG_HEADER(config.h)
+AC_CONFIG_HEADERS([config.h])
 AC_CONFIG_MACRO_DIR([m4])
 
 dnl AC_USE_SYSTEM_EXTENSIONS
@@ -39,7 +39,7 @@ AX_WITH_PERL
 PERL_SUBDIRS=""
 AC_SUBST([PERL_SUBDIRS])
 AC_ARG_ENABLE(perl,
-	AC_HELP_STRING([--enable-perl],
+	AS_HELP_STRING([--enable-perl],
 		[build the Perl/XS interface to libspf2]),
 [
 	PERL_SUBDIRS="perl"
@@ -52,23 +52,14 @@ AC_ARG_ENABLE(perl,
 
 # Checks for programs.
 AC_PROG_CC
-if test "X$ac_cv_prog_gcc" = "Xyes"; then
-        gcc_ver=`gcc -v 2>&1 | grep version | sed 's/.*gcc version \([[0-9]][[0-9]]*\)\..*/\1/'`
-#        echo "GCC version: $gcc_ver"
-        if test "X$gcc_ver" = "X3"; then
-        	CFLAGS="$CFLAGS -W -Wall -Wmissing-prototypes -Wwrite-strings"
-#        	CFLAGS="$CFLAGS -std=c89 -D_BSD_SOURCE -W -Wall -Wmissing-prototypes -Wwrite-strings"
-#        	CFLAGS="$CFLAGS -std=c99 -W -Wall -Wmissing-prototypes -Wwrite-strings"
-#        	CFLAGS="$CFLAGS -std=gnu99 -W -Wall -Wmissing-prototypes -Wwrite-strings"
-        else
-        	CFLAGS="$CFLAGS -Wall"
-        fi
+if test "X$GCC" = "Xyes"; then
+        CFLAGS="$CFLAGS -Wall"
 fi
 AC_PROG_CPP
 AC_SUBST([SUBDIRS])
 AC_PROG_MAKE_SET
 AC_SUBST([LIBPROGS])
-AC_PROG_LIBTOOL
+LT_INIT
 AC_PROG_INSTALL
 AC_PROG_LN_S
 dnl This is obsolete
@@ -84,9 +75,9 @@ LDFLAGS=$SAVEDLDFLAGS
 AC_MSG_RESULT([$ldrpath])
 
 # Checks for header files.
-AC_HEADER_STDC
+# ISO C headers are required by the source. Preserve its compatibility macro.
+AC_DEFINE([STDC_HEADERS], [1], [Define if ISO C standard headers are available.])
 AC_HEADER_SYS_WAIT
-AC_HEADER_TIME
 AC_CHECK_SIZEOF([int])
 AC_CHECK_HEADERS([limits.h sys/param.h syslog.h sys/time.h errno.h sys/types.h])
 AC_CHECK_HEADERS([fcntl.h malloc.h nmemory.h stddef.h inttypes.h stdlib.h string.h strings.h unistd.h stdarg.h])
@@ -130,11 +121,11 @@ AC_ARG_WITH(bind,
 				AC_MSG_CHECKING([for res_query in -lresolv (with resolv.h if present)])
 				saved_libs="$LIBS"
 				LIBS="-lresolv $LIBS"
-				AC_TRY_LINK([
+				AC_LINK_IFELSE([AC_LANG_PROGRAM([[
 						#ifdef HAVE_RESOLV_H
 						#include <resolv.h>
-						#endif],
-						[res_query(0,0,0,0,0)],
+						#endif]],
+						[[res_query(0,0,0,0,0);]])],
 						[AC_MSG_RESULT(yes)
 								have_res_query=yes],
 						[AC_MSG_RESULT(no)
@@ -190,7 +181,6 @@ AC_FUNC_MEMCMP
 AC_FUNC_REALLOC
 AC_FUNC_SETPGRP
 AC_FUNC_SELECT_ARGTYPES
-AC_TYPE_SIGNAL
 
 
 # It is not clear if BIND8 and/or BIND9 require the use of the
