@@ -16,7 +16,10 @@ WriteMakefile(
 					'Test::More'		=> 0,
 						},
 	OPTIMIZE		=> $cflags,
-	LIBS			=> [ '-L../src/libspf2/.libs -lspf2', ],
+	# The in-tree library is not built yet when configure runs Makefile.PL.
+	# MYEXTLIB defers the link until make, retaining the library's SONAME.
+	# Fedora builds the shared library with libtool on Linux.
+	MYEXTLIB		=> '../src/libspf2/.libs/libspf2.so',
 );
 
 sub MY::postamble {
@@ -24,8 +27,6 @@ sub MY::postamble {
 	my $old = $self->MM::postamble(@_);
 	chomp($old);
 	my $new = <<'EON';
-
-$(INST_DYNAMIC) : ../src/libspf2/.libs/libspf2.so.*
 
 .PHONY : aux dep readme clean check
 

@@ -87,7 +87,6 @@ SPF_record_expand_data(SPF_server_t *spf_server,
 	SPF_data_t	*d, *data_end;
 
 	size_t		 len, label_len;
-	const char	*p_err;	// XXX Check this value, when returned.
 	char		*p, *p_end;
 	const char	*p_read;
 	const char	*p_read_end;
@@ -187,9 +186,8 @@ top:
 				continue;
 			}
 			if (spf_request->client_ver == AF_INET) {
-				p_err = inet_ntop(AF_INET, &spf_request->ipv4,
+				var = inet_ntop(AF_INET, &spf_request->ipv4,
 								   ip4_buf, sizeof(ip4_buf));
-				var = ip4_buf;
 			}
 			else if (spf_request->client_ver == AF_INET6) {
 				p2 = ip6_rbuf;
@@ -217,14 +215,12 @@ top:
 				continue;
 			}
 			if (spf_request->client_ver == AF_INET) {
-				p_err = inet_ntop(AF_INET, &spf_request->ipv4,
+				var = inet_ntop(AF_INET, &spf_request->ipv4,
 								   ip4_buf, sizeof(ip4_buf));
-				var = ip4_buf;
 			}
 			else if (spf_request->client_ver == AF_INET6) {
-				p_err = inet_ntop(AF_INET6, &spf_request->ipv6,
+				var = inet_ntop(AF_INET6, &spf_request->ipv6,
 								   ip6_buf, sizeof(ip6_buf));
-				var = ip6_buf;
 			}
 			break;
 

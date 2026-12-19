@@ -314,7 +314,7 @@ SV *
 string(request)
 	Mail::SPF_XS::Request	request
 	PREINIT:
-		char	buf[INET_ADDRSTRLEN];
+		char	buf[INET6_ADDRSTRLEN];
 	CODE:
 		if (request == NULL) {
 			RETVAL = newSVpvf("(null)");
@@ -322,10 +322,12 @@ string(request)
 		else {
 			memset(buf, 0, sizeof(buf));
 			if (request->client_ver == AF_INET) {
-				inet_ntop(AF_INET, &(request->ipv4), buf, sizeof(buf));
+				if (!inet_ntop(AF_INET, &(request->ipv4), buf, sizeof(buf)))
+					croak("Failed to format IPv4 address");
 			}
 			else if (request->client_ver == AF_INET6) {
-				inet_ntop(AF_INET6, &(request->ipv6), buf, sizeof(buf));
+				if (!inet_ntop(AF_INET6, &(request->ipv6), buf, sizeof(buf)))
+					croak("Failed to format IPv6 address");
 			}
 			else {
 				snprintf(buf, sizeof(buf), "Unknown family %d",

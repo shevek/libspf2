@@ -138,7 +138,7 @@ SPF_request_get_rec_dom(SPF_request_t *sr)
 int
 SPF_request_set_env_from(SPF_request_t *sr, const char *from)
 {
-	char	*cp;
+	const char	*cp;
 	size_t	 len;
 
 	SPF_ASSERT_NOTNULL(from);
