@@ -156,10 +156,8 @@ SPF_request_get_exp(SPF_server_t *spf_server,
 		return resolver->get_exp(spf_server, *bufp, bufp, buflenp);
 
 	rr_txt = SPF_dns_lookup(resolver, *bufp, ns_t_txt, TRUE);
-	if (rr_txt == NULL) {
-		SPF_dns_rr_free(rr_txt);
+	if (rr_txt == NULL)
 		RETURN_DEFAULT_EXP();
-	}
 
 	switch (rr_txt->herrno) {
 		case HOST_NOT_FOUND:

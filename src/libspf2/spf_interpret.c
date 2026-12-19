@@ -783,6 +783,10 @@ SPF_record_interpret(SPF_record_t *spf_record,
 				fetch_ns_type = ns_t_aaaa;
 
 			rr_a = SPF_dns_lookup(resolver, lookup, fetch_ns_type, TRUE);
+			if (!rr_a) {
+				SPF_FREE_LOOKUP_DATA();
+				return DONE_TEMPERR(SPF_E_NO_MEMORY);
+			}
 
 			if (spf_server->debug)
 				SPF_debugf("found %d A records for %s  (herrno: %d)",
@@ -824,6 +828,10 @@ SPF_record_interpret(SPF_record_t *spf_record,
 			SPF_GET_LOOKUP_DATA();
 
 			rr_mx = SPF_dns_lookup(resolver, lookup, ns_t_mx, TRUE);
+			if (!rr_mx) {
+				SPF_FREE_LOOKUP_DATA();
+				return DONE_TEMPERR(SPF_E_NO_MEMORY);
+			}
 
 			if (spf_server->debug)
 				SPF_debugf("found %d MX records for %s  (herrno: %d)",
@@ -855,6 +863,11 @@ SPF_record_interpret(SPF_record_t *spf_record,
 
 				rr_a = SPF_dns_lookup(resolver, rr_mx->rr[j]->mx,
 									   fetch_ns_type, TRUE );
+				if (!rr_a) {
+					SPF_dns_rr_free(rr_mx);
+					SPF_FREE_LOOKUP_DATA();
+					return DONE_TEMPERR(SPF_E_NO_MEMORY);
+				}
 
 				if (spf_server->debug)
 					SPF_debugf("%d: found %d A records for %s  (herrno: %d)",
@@ -909,6 +922,10 @@ SPF_record_interpret(SPF_record_t *spf_record,
 			if (spf_request->client_ver == AF_INET) {
 				rr_ptr = SPF_dns_rlookup(resolver,
 								spf_request->ipv4, ns_t_ptr, TRUE);
+				if (!rr_ptr) {
+					SPF_FREE_LOOKUP_DATA();
+					return DONE_TEMPERR(SPF_E_NO_MEMORY);
+				}
 
 				if (spf_server->debug) {
 					INET_NTOP(AF_INET, &spf_request->ipv4.s_addr,
@@ -937,6 +954,11 @@ SPF_record_interpret(SPF_record_t *spf_record,
 
 					rr_a = SPF_dns_lookup(resolver,
 							rr_ptr->rr[i]->ptr, ns_t_a, TRUE);
+					if (!rr_a) {
+						SPF_dns_rr_free(rr_ptr);
+						SPF_FREE_LOOKUP_DATA();
+						return DONE_TEMPERR(SPF_E_NO_MEMORY);
+					}
 
 					if (spf_server->debug)
 						SPF_debugf( "%d:  found %d A records for %s  (herrno: %d)",
@@ -982,6 +1004,10 @@ SPF_record_interpret(SPF_record_t *spf_record,
 			else if ( spf_request->client_ver == AF_INET6 ) {
 				rr_ptr = SPF_dns_rlookup6(resolver,
 								spf_request->ipv6, ns_t_ptr, TRUE);
+				if (!rr_ptr) {
+					SPF_FREE_LOOKUP_DATA();
+					return DONE_TEMPERR(SPF_E_NO_MEMORY);
+				}
 
 				if ( spf_server->debug ) {
 					INET_NTOP( AF_INET6, &spf_request->ipv6.s6_addr,
@@ -1008,6 +1034,11 @@ SPF_record_interpret(SPF_record_t *spf_record,
 
 					rr_aaaa = SPF_dns_lookup(resolver,
 							rr_ptr->rr[i]->ptr, ns_t_aaaa, TRUE);
+					if (!rr_aaaa) {
+						SPF_dns_rr_free(rr_ptr);
+						SPF_FREE_LOOKUP_DATA();
+						return DONE_TEMPERR(SPF_E_NO_MEMORY);
+					}
 
 					if ( spf_server->debug )
 						SPF_debugf("%d:  found %d AAAA records for %s  (herrno: %d)",
@@ -1097,7 +1128,7 @@ SPF_record_interpret(SPF_record_t *spf_record,
 				if (spf_record_subr)
 					SPF_record_free(spf_record_subr);
 				SPF_FREE_LOOKUP_DATA();
-				if (err == SPF_E_DNS_ERROR)
+				if (err == SPF_E_DNS_ERROR || err == SPF_E_NO_MEMORY)
 					return DONE_TEMPERR( err );
 				else
 					return DONE_PERMERR( err );
@@ -1238,6 +1269,10 @@ SPF_record_interpret(SPF_record_t *spf_record,
 			lookup = buf;
 
 			rr_a = SPF_dns_lookup(resolver, lookup, ns_t_a, FALSE );
+			if (!rr_a) {
+				SPF_FREE_LOOKUP_DATA();
+				return DONE_TEMPERR(SPF_E_NO_MEMORY);
+			}
 
 			if ( spf_server->debug )
 				SPF_debugf( "found %d A records for %s  (herrno: %d)",

@@ -131,6 +131,10 @@ main( int argc, char *argv[] )
 	{
 		dns_rr = SPF_dns_lookup( spf_server->resolver, argv[2], ns_t_txt, TRUE );
 	
+		if (!dns_rr) {
+			err = 1;
+			goto error;
+		}
 		if ( dns_rr->herrno != NETDB_SUCCESS )
 		{
 			printf( "DNS lookup for \"%s\" failed:  %d\n",
@@ -147,6 +151,10 @@ main( int argc, char *argv[] )
 		
 		dns_rr = SPF_dns_rlookup( spf_server->resolver, ipv4, ns_t_ptr, TRUE );
 	
+		if (!dns_rr) {
+			err = 1;
+			goto error;
+		}
 		if ( dns_rr->herrno != NETDB_SUCCESS )
 		{
 			printf( "DNS lookup for \"%s\" failed:  %d\n",

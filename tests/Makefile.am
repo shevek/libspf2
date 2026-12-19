@@ -38,6 +38,11 @@ TESTS += test_explanation
 test_explanation_CPPFLAGS = $(test_response_error_CPPFLAGS)
 test_explanation_LDADD = $(test_response_error_LDADD)
 
+check_PROGRAMS += test_dns_failure
+TESTS += test_dns_failure
+test_dns_failure_CPPFLAGS = $(test_response_error_CPPFLAGS)
+test_dns_failure_LDADD = $(test_response_error_LDADD)
+
 # Live DNS tests depend on external records and are not build checks.
 EXTRA_DIST += run_single_live run_many_live
 

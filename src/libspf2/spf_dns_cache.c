@@ -398,6 +398,8 @@ SPF_dns_cache_lookup(SPF_dns_server_t *spf_dns_server,
 
 	rr = SPF_dns_lookup( spf_dns_server->layer_below,
 					domain, rr_type, should_cache );
+	if (!rr)
+		return NULL;
     if (spfhook->conserve_cache && !should_cache)
 		return rr;
 

@@ -141,7 +141,7 @@ SPF_dns_lookup(SPF_dns_server_t *spf_dns_server, const char *domain,
 	spfrr = spf_dns_server->lookup(spf_dns_server,
 					domain, rr_type, should_cache);
 	if (spfrr == NULL)
-		SPF_error( "SPF DNS layer return NULL during a lookup." );
+		return NULL;
 	SPF_dns_debug_post(spf_dns_server, spfrr);
 	return spfrr;
 }
@@ -237,6 +237,8 @@ SPF_dns_get_client_dom( SPF_dns_server_t *spf_dns_server,
 
 	if ( sr->client_ver == AF_INET ) {
 		rr_ptr = SPF_dns_rlookup( spf_dns_server, sr->ipv4, ns_t_ptr, FALSE );
+		if (!rr_ptr)
+			return NULL;
 		
 		max_ptr = rr_ptr->num_rr;
 		/* XXX TODO? Or irrelevant?
@@ -251,6 +253,10 @@ SPF_dns_get_client_dom( SPF_dns_server_t *spf_dns_server,
 
 		for (i = 0; i < max_ptr; i++) {
 			rr_a = SPF_dns_lookup(spf_dns_server, rr_ptr->rr[i]->ptr, ns_t_a, FALSE);
+			if (!rr_a) {
+				SPF_dns_rr_free(rr_ptr);
+				return NULL;
+			}
 
 			for (j = 0; j < rr_a->num_rr; j++) {
 				if (rr_a->rr[j]->a.s_addr == sr->ipv4.s_addr) {
@@ -267,6 +273,8 @@ SPF_dns_get_client_dom( SPF_dns_server_t *spf_dns_server,
 		
 	else if ( sr->client_ver == AF_INET6 ) {
 		rr_ptr = SPF_dns_rlookup6( spf_dns_server, sr->ipv6, ns_t_ptr, FALSE );
+		if (!rr_ptr)
+			return NULL;
 
 		max_ptr = rr_ptr->num_rr;
 		/*
@@ -281,6 +289,10 @@ SPF_dns_get_client_dom( SPF_dns_server_t *spf_dns_server,
 
 		for( i = 0; i < max_ptr; i++ ) {
 			rr_aaaa = SPF_dns_lookup( spf_dns_server, rr_ptr->rr[i]->ptr, ns_t_aaaa, FALSE );
+			if (!rr_aaaa) {
+				SPF_dns_rr_free(rr_ptr);
+				return NULL;
+			}
 
 			for( j = 0; j < rr_aaaa->num_rr; j++ ) {
 				if ( memcmp( &rr_aaaa->rr[j]->aaaa, &sr->ipv6,
