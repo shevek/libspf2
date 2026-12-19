@@ -19,6 +19,11 @@ TESTS = run_single_parser \
 
 check_PROGRAMS = test_response_error
 TESTS += test_response_error
+EXTRA_DIST += test_spfd_udp.py
+
+.PHONY: check-local
+check-local:
+	$(TESTS_ENVIRONMENT) python3 $(srcdir)/test_spfd_udp.py
 test_response_error_SOURCES = test_response_error.c
 test_response_error_CPPFLAGS = -I$(top_srcdir)/src/include -I$(top_srcdir)/src
 test_response_error_LDADD = $(top_builddir)/src/libspf2/libspf2.la

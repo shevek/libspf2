@@ -377,7 +377,7 @@ request_format(request_t *req)
 	spf_response = req->spf_response;
 
 	if (spf_response) {
-		req->fmtlen = snprintf(req->fmt, 4095,
+		req->fmtlen = snprintf(req->fmt, sizeof(req->fmt),
 			"ip=%s\n"
 			"sender=%s\n"
 			"result=%s\n"
@@ -394,7 +394,7 @@ request_format(request_t *req)
 			);
 	}
 	else {
-		req->fmtlen = snprintf(req->fmt, 4095,
+		req->fmtlen = snprintf(req->fmt, sizeof(req->fmt),
 			"ip=%s\n"
 			"sender=%s\n"
 			"result=unknown\n"
@@ -404,13 +404,16 @@ request_format(request_t *req)
 			);
 	}
 
-	req->fmt[4095] = '\0';
+	if (req->fmtlen < 0)
+		req->fmtlen = 0;
+	else if ((size_t)req->fmtlen >= sizeof(req->fmt))
+		req->fmtlen = sizeof(req->fmt) - 1;
 }
 
 static void
 request_handle(request_t *req)
 {
-	printf("| %s\n", req->sender); fflush(stdout);
+	printf("| %s\n", req->sender ? req->sender : ""); fflush(stdout);
 	if (!request_check(req)) {
 		request_query(req);
 		request_format(req);
@@ -771,25 +774,17 @@ handle_datagram(void *arg)
 		end = key + strcspn(key, "\r\n");
 		*end = '\0';
 		value = strchr(key, '=');
-
-		/* Did that line contain an '='? */
-		if (!value)	/* XXX WARN */
-			continue;
-
-		*value++ = '\0';
-		fp = find_field(req, key);
-		if (fp != NULL)
-			*fp = value;
-		else
-			/* warned already */ ;
-
-		key = end + 1;
-		while (key < (req->data + req->datalen)) {
-			if (strchr("\r\n", *key))
-				key++;
-			else
-				break;
+		if (value) {
+			*value++ = '\0';
+			fp = find_field(req, key);
+			if (fp != NULL)
+				*fp = value;
 		}
+		key = end + 1;
+		while (key < (req->data + req->datalen) &&
+				strchr("\r\n", *key))
+			key++;
+
 	}
 
 	request_handle(req);
@@ -800,7 +795,7 @@ handle_datagram(void *arg)
 					req->addr.in.sin_port);
 #endif
 
-	printf("- %s\n", req->sender); fflush(stdout);
+	printf("- %s\n", req->sender ? req->sender : ""); fflush(stdout);
 	err = sendto(req->sock, req->fmt, req->fmtlen, 0,
 			(struct sockaddr *)(&req->addr.in), req->addrlen);
 	if (err == -1)
@@ -853,7 +848,7 @@ handle_stream(void *arg)
 
 		request_handle(req);
 
-		printf("- %s\n", req->sender); fflush(stdout);
+		printf("- %s\n", req->sender ? req->sender : ""); fflush(stdout);
 		send(req->sock, req->fmt, req->fmtlen, 0);
 
 		FREE_STRING(req->ip);
@@ -923,9 +918,17 @@ daemon_main()
 				req->sock = spfd_state.sock_udp;
 				req->datalen = recvfrom(spfd_state.sock_udp, buf,4095,0,
 					(struct sockaddr *)(&req->addr.in), &req->addrlen);
-				if (req->datalen >= 0) {
+				if (req->datalen > 0) {
 					buf[req->datalen] = '\0';
+					if (memchr(buf, '\0', req->datalen)) {
+						free(req);
+						continue;
+					}
 					req->data = strdup(buf);
+					if (!req->data) {
+						free(req);
+						continue;
+					}
 					pthread_create(&th, &attr, handle_datagram, req);
 				}
 				else {
