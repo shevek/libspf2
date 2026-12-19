@@ -475,3 +475,12 @@ rec-in          /.*/ SPF record in:  invalid string
 err-msg         /.*/ Error: Could not find a valid SPF record near 'invalid stri'
 rec-out         /.*/ Unknown
 
+spftest spf "v=spf1 exists:example.test% -all"
+rec-in          /.*/ SPF record in:  v=spf1 exists:example.test% -all
+err-msg         /.*/ /Invalid macro escape/
+rec-out         /.*/ Unknown
+
+spftest spf "v=spf1 exists:example.test%x -all"
+rec-in          /.*/ SPF record in:  v=spf1 exists:example.test%x -all
+err-msg         /.*/ /Invalid macro escape/
+rec-out         /.*/ Unknown

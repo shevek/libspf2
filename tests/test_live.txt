@@ -65,6 +65,9 @@
 
 default -default-explanation=explanation -sanitize=1
 
+# Expected libspf2 results follow RFC 7208 (permerror, unknown modifiers
+# ignored); obsolete problem= diagnostic suffixes are not part of Received-SPF.
+
 spfquery -ip=127.0.0.1 -sender=localhost.localdomain -helo=localhost.localdomain
 result          /.*/ pass
 smtp-comment    perl localhost is always allowed.
@@ -89,13 +92,13 @@ result          /.*/ none
 #smtp-comment    libspf /explanation .*/
 smtp-comment    /.*/ 
 header-comment  libspf domain of localhost.localdomain designates 127.1.2.3 as permitted sender
-header-comment  /.*/ spfquery: 1.2.3.4 is neither permitted nor denied by domain of localhost
-received-spf    /.*/ Received-SPF: none (spfquery: 1.2.3.4 is neither permitted nor denied by domain of localhost) client-ip=1.2.3.4; envelope-from=postmaster@localhost; helo=localhost;
+header-comment  /.*/ spfquery: domain of localhost does not provide an SPF record
+received-spf    /.*/ Received-SPF: none (spfquery: domain of localhost does not provide an SPF record) client-ip=1.2.3.4; envelope-from=postmaster@localhost; helo=localhost;
 
 spfquery -ip=192.0.2.1 -sender=01.spf1-test.mailzone.com -helo=01.spf1-test.mailzone.com
 result          /.*/ neutral
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
-smtp-comment    /.*/ 
+smtp-comment    /.*/ explanation : Reason: default
 header-comment  /.*/ spfquery: 192.0.2.1 is neither permitted nor denied by domain of 01.spf1-test.mailzone.com
 received-spf    /.*/ Received-SPF: neutral (spfquery: 192.0.2.1 is neither permitted nor denied by domain of 01.spf1-test.mailzone.com) client-ip=192.0.2.1; envelope-from=postmaster@01.spf1-test.mailzone.com; helo=01.spf1-test.mailzone.com;
 
@@ -111,16 +114,17 @@ smtp-comment    /.*/ /explanation .*/
 header-comment  /.*/ spfquery: transitioning domain of 03.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender
 received-spf    /.*/ Received-SPF: softfail (spfquery: transitioning domain of 03.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender) client-ip=192.0.2.1; envelope-from=postmaster@03.spf1-test.mailzone.com; helo=03.spf1-test.mailzone.com;
 
+# The obsolete default=deny modifier is ignored. No mechanism matches.
 spfquery -ip=192.0.2.1 -sender=05.spf1-test.mailzone.com -helo=05.spf1-test.mailzone.com
-result          /.*/ fail
+result          /.*/ neutral
 smtp-comment    /.*/ /explanation .*/
-header-comment  /.*/ spfquery: domain of 05.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender
-received-spf    /.*/ Received-SPF: fail (spfquery: domain of 05.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender) client-ip=192.0.2.1; envelope-from=postmaster@05.spf1-test.mailzone.com; helo=05.spf1-test.mailzone.com;
+header-comment  /.*/ spfquery: 192.0.2.1 is neither permitted nor denied by domain of 05.spf1-test.mailzone.com
+received-spf    /.*/ Received-SPF: neutral (spfquery: 192.0.2.1 is neither permitted nor denied by domain of 05.spf1-test.mailzone.com) client-ip=192.0.2.1; envelope-from=postmaster@05.spf1-test.mailzone.com; helo=05.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.1 -sender=06.spf1-test.mailzone.com -helo=06.spf1-test.mailzone.com
 result          /.*/ neutral
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
-smtp-comment    /.*/ 
+smtp-comment    /.*/ explanation : Reason: mechanism
 header-comment  /.*/ spfquery: 192.0.2.1 is neither permitted nor denied by domain of 06.spf1-test.mailzone.com
 received-spf    /.*/ Received-SPF: neutral (spfquery: 192.0.2.1 is neither permitted nor denied by domain of 06.spf1-test.mailzone.com) client-ip=192.0.2.1; envelope-from=postmaster@06.spf1-test.mailzone.com; helo=06.spf1-test.mailzone.com;
 
@@ -129,14 +133,14 @@ result          /.*/ none
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
 header-comment  /^(perl|libspf)$/ spfquery: domain of 07.spf1-test.mailzone.com does not designate permitted sender hosts
-header-comment  /.*/ spfquery: 192.0.2.1 is neither permitted nor denied by domain of 07.spf1-test.mailzone.com
-received-spf    /.*/ Received-SPF: none (spfquery: 192.0.2.1 is neither permitted nor denied by domain of 07.spf1-test.mailzone.com) client-ip=192.0.2.1; envelope-from=postmaster@07.spf1-test.mailzone.com; helo=07.spf1-test.mailzone.com;
+header-comment  /.*/ spfquery: domain of 07.spf1-test.mailzone.com does not provide an SPF record
+received-spf    /.*/ Received-SPF: none (spfquery: domain of 07.spf1-test.mailzone.com does not provide an SPF record) client-ip=192.0.2.1; envelope-from=postmaster@07.spf1-test.mailzone.com; helo=07.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.1 -sender=08.spf1-test.mailzone.com -helo=08.spf1-test.mailzone.com
 result          /.*/ fail
 smtp-comment    /.*/ /explanation .*/
 header-comment  /.*/ spfquery: domain of 08.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender
-received-spf    /.*/ Received-SPF: fail (spfquery: domain of 08.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender) client-ip=192.0.2.1; envelope-from=postmaster@08.spf1-test.mailzone.com; helo=08.spf1-test.mailzone.com; problem=Warning: Mechanisms found after the "all:" mechanism will be ignored;
+received-spf    /.*/ Received-SPF: fail (spfquery: domain of 08.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender) client-ip=192.0.2.1; envelope-from=postmaster@08.spf1-test.mailzone.com; helo=08.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.1 -sender=10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com
 result          /.*/ fail
@@ -611,11 +615,11 @@ header-comment  /.*/ spfquery: domain of 45.spf1-test.mailzone.com designates 19
 received-spf    /.*/ Received-SPF: pass (spfquery: domain of 45.spf1-test.mailzone.com designates 192.0.2.200 as permitted sender) client-ip=192.0.2.200; envelope-from=postmaster@45.spf1-test.mailzone.com; helo=45.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=50.spf1-test.mailzone.com -helo=50.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
 header-comment  /.*/ spfquery: error in processing during lookup of domain of 50.spf1-test.mailzone.com: Required option is missing
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 50.spf1-test.mailzone.com: Required option is missing) client-ip=192.0.2.200; envelope-from=postmaster@50.spf1-test.mailzone.com; helo=50.spf1-test.mailzone.com; problem=Required option is missing near "" in "                                    -all";
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 50.spf1-test.mailzone.com: Required option is missing) client-ip=192.0.2.200; envelope-from=postmaster@50.spf1-test.mailzone.com; helo=50.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=51.spf1-test.mailzone.com -helo=51.spf1-test.mailzone.com
 result          /.*/ fail
@@ -646,52 +650,52 @@ header-comment  /.*/ spfquery: domain of 52.spf1-test.mailzone.com designates 19
 received-spf    /.*/ Received-SPF: pass (spfquery: domain of 52.spf1-test.mailzone.com designates 192.0.2.130 as permitted sender) client-ip=192.0.2.130; envelope-from=postmaster@52.spf1-test.mailzone.com; helo=52.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=55.spf1-test.mailzone.com -helo=55.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
 header-comment  /.*/ spfquery: error in processing during lookup of domain of 55.spf1-test.mailzone.com: Could not find a valid SPF record
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 55.spf1-test.mailzone.com: Could not find a valid SPF record) client-ip=192.0.2.200; envelope-from=postmaster@55.spf1-test.mailzone.com; helo=55.spf1-test.mailzone.com;
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 55.spf1-test.mailzone.com: Could not find a valid SPF record) client-ip=192.0.2.200; envelope-from=postmaster@55.spf1-test.mailzone.com; helo=55.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.130 -sender=55.spf1-test.mailzone.com -helo=55.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
 header-comment  /.*/ spfquery: error in processing during lookup of domain of 55.spf1-test.mailzone.com: Could not find a valid SPF record
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 55.spf1-test.mailzone.com: Could not find a valid SPF record) client-ip=192.0.2.130; envelope-from=postmaster@55.spf1-test.mailzone.com; helo=55.spf1-test.mailzone.com;
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 55.spf1-test.mailzone.com: Could not find a valid SPF record) client-ip=192.0.2.130; envelope-from=postmaster@55.spf1-test.mailzone.com; helo=55.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=56.spf1-test.mailzone.com -helo=56.spf1-test.mailzone.com
 result          /.*/ none
 smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: 192.0.2.200 is neither permitted nor denied by domain of 56.spf1-test.mailzone.com
-received-spf    /.*/ Received-SPF: none (spfquery: 192.0.2.200 is neither permitted nor denied by domain of 56.spf1-test.mailzone.com) client-ip=192.0.2.200; envelope-from=postmaster@56.spf1-test.mailzone.com; helo=56.spf1-test.mailzone.com;
+header-comment  /.*/ spfquery: domain of 56.spf1-test.mailzone.com does not provide an SPF record
+received-spf    /.*/ Received-SPF: none (spfquery: domain of 56.spf1-test.mailzone.com does not provide an SPF record) client-ip=192.0.2.200; envelope-from=postmaster@56.spf1-test.mailzone.com; helo=56.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=57.spf1-test.mailzone.com -helo=57.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
 header-comment  /.*/ spfquery: error in processing during lookup of domain of 57.spf1-test.mailzone.com: Could not find a valid SPF record
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 57.spf1-test.mailzone.com: Could not find a valid SPF record) client-ip=192.0.2.200; envelope-from=postmaster@57.spf1-test.mailzone.com; helo=57.spf1-test.mailzone.com;
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 57.spf1-test.mailzone.com: Could not find a valid SPF record) client-ip=192.0.2.200; envelope-from=postmaster@57.spf1-test.mailzone.com; helo=57.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.130 -sender=57.spf1-test.mailzone.com -helo=57.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
 header-comment  /.*/ spfquery: error in processing during lookup of domain of 57.spf1-test.mailzone.com: Could not find a valid SPF record
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 57.spf1-test.mailzone.com: Could not find a valid SPF record) client-ip=192.0.2.130; envelope-from=postmaster@57.spf1-test.mailzone.com; helo=57.spf1-test.mailzone.com;
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 57.spf1-test.mailzone.com: Could not find a valid SPF record) client-ip=192.0.2.130; envelope-from=postmaster@57.spf1-test.mailzone.com; helo=57.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=58.spf1-test.mailzone.com -helo=58.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of domain of 58.spf1-test.mailzone.com: Mechanisms used too many DNS lookups
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 58.spf1-test.mailzone.com: Mechanisms used too many DNS lookups) client-ip=192.0.2.200; envelope-from=postmaster@58.spf1-test.mailzone.com; helo=58.spf1-test.mailzone.com;
+header-comment  /.*/ spfquery: error in processing during lookup of domain of 58.spf1-test.mailzone.com: include: or redirect= caused unlimited recursion
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 58.spf1-test.mailzone.com: include: or redirect= caused unlimited recursion) client-ip=192.0.2.200; envelope-from=postmaster@58.spf1-test.mailzone.com; helo=58.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.130 -sender=59.spf1-test.mailzone.com -helo=59.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of domain of 59.spf1-test.mailzone.com: Mechanisms used too many DNS lookups
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 59.spf1-test.mailzone.com: Mechanisms used too many DNS lookups) client-ip=192.0.2.130; envelope-from=postmaster@59.spf1-test.mailzone.com; helo=59.spf1-test.mailzone.com;
+header-comment  /.*/ spfquery: error in processing during lookup of domain of 59.spf1-test.mailzone.com: include: or redirect= caused unlimited recursion
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 59.spf1-test.mailzone.com: include: or redirect= caused unlimited recursion) client-ip=192.0.2.130; envelope-from=postmaster@59.spf1-test.mailzone.com; helo=59.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.103 -sender=droid@70.spf1-test.mailzone.com -helo=70.spf1-test.mailzone.com
 result          /.*/ fail
@@ -807,7 +811,7 @@ received-spf    /.*/ Received-SPF: pass (spfquery: domain of 91.spf1-test.mailzo
 
 spfquery -ip=192.0.2.129 -sender=91.spf1-test.mailzone.com -helo=91.spf1-test.mailzone.com
 result          /.*/ fail
-smtp-comment    /.*/ /^/explanation .*//
+smtp-comment    /.*/ /^explanation .*$/
 header-comment  /.*/ spfquery: domain of 91.spf1-test.mailzone.com does not designate 192.0.2.129 as permitted sender
 received-spf    /.*/ Received-SPF: fail (spfquery: domain of 91.spf1-test.mailzone.com does not designate 192.0.2.129 as permitted sender) client-ip=192.0.2.129; envelope-from=postmaster@91.spf1-test.mailzone.com; helo=91.spf1-test.mailzone.com;
 
@@ -819,7 +823,7 @@ received-spf    /.*/ Received-SPF: fail (spfquery: domain of 92.spf1-test.mailzo
 
 spfquery -ip=192.0.2.1 -sender=92.spf1-test.mailzone.com -helo=92.spf1-test.mailzone.com
 result          /.*/ fail
-smtp-comment    /.*/ /^/explanation .*//
+smtp-comment    /.*/ /^explanation .*$/
 header-comment  /.*/ spfquery: domain of 92.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender
 received-spf    /.*/ Received-SPF: fail (spfquery: domain of 92.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender) client-ip=192.0.2.1; envelope-from=postmaster@92.spf1-test.mailzone.com; helo=92.spf1-test.mailzone.com;
 
@@ -835,7 +839,7 @@ spfquery -ip=192.0.2.193 -sender=92.spf1-test.mailzone.com -helo=92.spf1-test.ma
 result          /.*/ neutral
 smtp-comment    perl /explanation .*/: 192.0.2.192/26 contains 192.0.2.193
 smtp-comment    libspf /explanation .*/
-smtp-comment    /.*/ 
+smtp-comment    /.*/ explanation : Reason: mechanism
 header-comment  /.*/ spfquery: 192.0.2.193 is neither permitted nor denied by domain of 92.spf1-test.mailzone.com
 received-spf    /.*/ Received-SPF: neutral (spfquery: 192.0.2.193 is neither permitted nor denied by domain of 92.spf1-test.mailzone.com) client-ip=192.0.2.193; envelope-from=postmaster@92.spf1-test.mailzone.com; helo=92.spf1-test.mailzone.com;
 
@@ -855,7 +859,7 @@ received-spf    /.*/ Received-SPF: fail (spfquery: domain of 95.spf1-test.mailzo
 
 spfquery -ip=192.0.2.193 -sender=96.spf1-test.mailzone.com -helo=96.spf1-test.mailzone.com
 result          /.*/ fail
-smtp-comment    /.*/ /^/explanation .*//
+smtp-comment    /.*/ /^explanation .*$/
 header-comment  /.*/ spfquery: domain of 96.spf1-test.mailzone.com does not designate 192.0.2.193 as permitted sender
 received-spf    /.*/ Received-SPF: fail (spfquery: domain of 96.spf1-test.mailzone.com does not designate 192.0.2.193 as permitted sender) client-ip=192.0.2.193; envelope-from=postmaster@96.spf1-test.mailzone.com; helo=96.spf1-test.mailzone.com;
 
@@ -915,7 +919,7 @@ spfquery -ip=192.0.2.1 -sender=08.spf1-test.mailzone.com -helo=08.spf1-test.mail
 result          /.*/ fail
 smtp-comment    /.*/ /explanation .*/
 header-comment  /.*/ spfquery: domain of 08.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender
-received-spf    /.*/ Received-SPF: fail (spfquery: domain of 08.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender) client-ip=192.0.2.1; envelope-from=postmaster@08.spf1-test.mailzone.com; helo=08.spf1-test.mailzone.com; problem=Warning: Mechanisms found after the "all:" mechanism will be ignored;
+received-spf    /.*/ Received-SPF: fail (spfquery: domain of 08.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender) client-ip=192.0.2.1; envelope-from=postmaster@08.spf1-test.mailzone.com; helo=08.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.1 -sender=09.spf1-test.mailzone.com -helo=09.spf1-test.mailzone.com
 result          /.*/ fail
@@ -923,11 +927,12 @@ smtp-comment    /.*/ /explanation .*/
 header-comment  /.*/ spfquery: domain of 09.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender
 received-spf    /.*/ Received-SPF: fail (spfquery: domain of 09.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender) client-ip=192.0.2.1; envelope-from=postmaster@09.spf1-test.mailzone.com; helo=09.spf1-test.mailzone.com;
 
+# The unknown term moo is rejected during compilation, before evaluation.
 spfquery -ip=192.0.2.1 -sender=99.spf1-test.mailzone.com -helo=99.spf1-test.mailzone.com
-result          /.*/ fail
-smtp-comment    /.*/ /explanation .*/
-header-comment  /.*/ spfquery: domain of 99.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender
-received-spf    /.*/ Received-SPF: fail (spfquery: domain of 99.spf1-test.mailzone.com does not designate 192.0.2.1 as permitted sender) client-ip=192.0.2.1; envelope-from=postmaster@99.spf1-test.mailzone.com; helo=99.spf1-test.mailzone.com;
+result          /.*/ permerror
+smtp-comment    /.*/ /^$/
+header-comment  /.*/ spfquery: error in processing during lookup of domain of 99.spf1-test.mailzone.com: Unknown mechanism found
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 99.spf1-test.mailzone.com: Unknown mechanism found) client-ip=192.0.2.1; envelope-from=postmaster@99.spf1-test.mailzone.com; helo=99.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.1 -sender=100.spf1-test.mailzone.com -helo=100.spf1-test.mailzone.com
 result          /.*/ fail
@@ -947,14 +952,14 @@ spfquery -ip=192.0.2.98 -sender=101.spf1-test.mailzone.com -helo=101.spf1-test.m
 result          /.*/ fail
 smtp-comment    /.*/ /explanation .*/
 header-comment  /.*/ spfquery: domain of 101.spf1-test.mailzone.com does not designate 192.0.2.98 as permitted sender
-received-spf    /.*/ Received-SPF: fail (spfquery: domain of 101.spf1-test.mailzone.com does not designate 192.0.2.98 as permitted sender) client-ip=192.0.2.98; envelope-from=postmaster@101.spf1-test.mailzone.com; helo=101.spf1-test.mailzone.com; problem=Warning: Mechanisms found after the "all:" mechanism will be ignored;
+received-spf    /.*/ Received-SPF: fail (spfquery: domain of 101.spf1-test.mailzone.com does not designate 192.0.2.98 as permitted sender) client-ip=192.0.2.98; envelope-from=postmaster@101.spf1-test.mailzone.com; helo=101.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.98 -sender=102.spf1-test.mailzone.com -helo=102.spf1-test.mailzone.com
 result          /.*/ neutral
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
-smtp-comment    /.*/ 
+smtp-comment    /.*/ explanation : Reason: mechanism
 header-comment  /.*/ spfquery: 192.0.2.98 is neither permitted nor denied by domain of 102.spf1-test.mailzone.com
-received-spf    /.*/ Received-SPF: neutral (spfquery: 192.0.2.98 is neither permitted nor denied by domain of 102.spf1-test.mailzone.com) client-ip=192.0.2.98; envelope-from=postmaster@102.spf1-test.mailzone.com; helo=102.spf1-test.mailzone.com; problem=Warning: Mechanisms found after the "all:" mechanism will be ignored;
+received-spf    /.*/ Received-SPF: neutral (spfquery: 192.0.2.98 is neither permitted nor denied by domain of 102.spf1-test.mailzone.com) client-ip=192.0.2.98; envelope-from=postmaster@102.spf1-test.mailzone.com; helo=102.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.98 -sender=103.spf1-test.mailzone.com -helo=103.spf1-test.mailzone.com
 result          /.*/ pass
@@ -965,19 +970,19 @@ header-comment  /.*/ spfquery: domain of 103.spf1-test.mailzone.com designates 1
 received-spf    /.*/ Received-SPF: pass (spfquery: domain of 103.spf1-test.mailzone.com designates 192.0.2.98 as permitted sender) client-ip=192.0.2.98; envelope-from=postmaster@103.spf1-test.mailzone.com; helo=103.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.98 -sender=droid@104.spf1-test.mailzone.com -helo=104.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of domain of 104.spf1-test.mailzone.com: Mechanisms used too many DNS lookups
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 104.spf1-test.mailzone.com: Mechanisms used too many DNS lookups) client-ip=192.0.2.98; envelope-from=droid@104.spf1-test.mailzone.com; helo=104.spf1-test.mailzone.com;
+header-comment  /.*/ spfquery: error in processing during lookup of domain of 104.spf1-test.mailzone.com: include: or redirect= caused unlimited recursion
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 104.spf1-test.mailzone.com: include: or redirect= caused unlimited recursion) client-ip=192.0.2.98; envelope-from=droid@104.spf1-test.mailzone.com; helo=104.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.98 -sender=droid@110.spf1-test.mailzone.com -helo=110.spf1-test.mailzone.com
-result          /.*/ /^unknown/
+result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
 header-comment  perl spfquery: encountered unrecognized mechanism during SPF processing of domain of droid@110.spf1-test.mailzone.com
 header-comment  /.*/ spfquery: error in processing during lookup of domain of 110.spf1-test.mailzone.com: Unknown mechanism found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 110.spf1-test.mailzone.com: Unknown mechanism found) client-ip=192.0.2.98; envelope-from=droid@110.spf1-test.mailzone.com; helo=110.spf1-test.mailzone.com; problem=Unknown mechanism found near "some" in "some:unrecognized=mechanism";
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 110.spf1-test.mailzone.com: Unknown mechanism found) client-ip=192.0.2.98; envelope-from=droid@110.spf1-test.mailzone.com; helo=110.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.33 -sender=20.spf1-test.mailzone.com -helo=20.spf1-test.mailzone.com -rcpt-to="foo@bar.com,foo@spf1-test.mailzone.com"
 result          /.*/ fail,fail,fail
@@ -1087,7 +1092,7 @@ received-spf    /.*/ Received-SPF: pass (spfquery: domain of 91.spf1-test.mailzo
 
 spfquery -ip=192.0.2.129 -sender=91.spf1-test.mailzone.com -helo=91.spf1-test.mailzone.com -local="ip4:192.0.0.0/8"
 result          /.*/ fail
-smtp-comment    /.*/ /^/explanation .*//
+smtp-comment    /.*/ /^explanation .*$/
 header-comment  /.*/ spfquery: domain of 91.spf1-test.mailzone.com does not designate 192.0.2.129 as permitted sender
 received-spf    /.*/ Received-SPF: fail (spfquery: domain of 91.spf1-test.mailzone.com does not designate 192.0.2.129 as permitted sender) client-ip=192.0.2.129; envelope-from=postmaster@91.spf1-test.mailzone.com; helo=91.spf1-test.mailzone.com;
 
@@ -1115,7 +1120,7 @@ received-spf    /.*/ Received-SPF: pass (spfquery: domain of 92.spf1-test.mailzo
 spfquery -ip=192.0.2.193 -sender=92.spf1-test.mailzone.com -helo=92.spf1-test.mailzone.com -local="-all"
 result          /.*/ neutral
 smtp-comment    perl /explanation .*/: 192.0.2.192/26 contains 192.0.2.193
-smtp-comment    /.*/ 
+smtp-comment    /.*/ explanation : Reason: mechanism
 header-comment  /.*/ spfquery: 192.0.2.193 is neither permitted nor denied by domain of 92.spf1-test.mailzone.com
 received-spf    /.*/ Received-SPF: neutral (spfquery: 192.0.2.193 is neither permitted nor denied by domain of 92.spf1-test.mailzone.com) client-ip=192.0.2.193; envelope-from=postmaster@92.spf1-test.mailzone.com; helo=92.spf1-test.mailzone.com;
 
@@ -1138,14 +1143,14 @@ spfquery -ip=192.0.2.98 -sender=101.spf1-test.mailzone.com -helo=101.spf1-test.m
 result          /.*/ fail
 smtp-comment    /.*/ /explanation .*/
 header-comment  /.*/ spfquery: domain of 101.spf1-test.mailzone.com does not designate 192.0.2.98 as permitted sender
-received-spf    /.*/ Received-SPF: fail (spfquery: domain of 101.spf1-test.mailzone.com does not designate 192.0.2.98 as permitted sender) client-ip=192.0.2.98; envelope-from=postmaster@101.spf1-test.mailzone.com; helo=101.spf1-test.mailzone.com; problem=Warning: Mechanisms found after the "all:" mechanism will be ignored;
+received-spf    /.*/ Received-SPF: fail (spfquery: domain of 101.spf1-test.mailzone.com does not designate 192.0.2.98 as permitted sender) client-ip=192.0.2.98; envelope-from=postmaster@101.spf1-test.mailzone.com; helo=101.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.98 -sender=102.spf1-test.mailzone.com -helo=102.spf1-test.mailzone.com -local="+all"
 result          /.*/ neutral
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
-smtp-comment    /.*/ 
+smtp-comment    /.*/ explanation : Reason: mechanism
 header-comment  /.*/ spfquery: 192.0.2.98 is neither permitted nor denied by domain of 102.spf1-test.mailzone.com
-received-spf    /.*/ Received-SPF: neutral (spfquery: 192.0.2.98 is neither permitted nor denied by domain of 102.spf1-test.mailzone.com) client-ip=192.0.2.98; envelope-from=postmaster@102.spf1-test.mailzone.com; helo=102.spf1-test.mailzone.com; problem=Warning: Mechanisms found after the "all:" mechanism will be ignored;
+received-spf    /.*/ Received-SPF: neutral (spfquery: 192.0.2.98 is neither permitted nor denied by domain of 102.spf1-test.mailzone.com) client-ip=192.0.2.98; envelope-from=postmaster@102.spf1-test.mailzone.com; helo=102.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:42.%{d3}"
 result          /.*/ fail
@@ -1175,61 +1180,61 @@ smtp-comment    /.*/
 header-comment  /.*/ spfquery: local policy designates 192.0.2.110 as permitted sender
 received-spf    /.*/ Received-SPF: pass (spfquery: local policy designates 192.0.2.110 as permitted sender) client-ip=192.0.2.110; envelope-from=42-27@10.spf1-test.mailzone.com; helo=10.spf1-test.mailzone.com;
 
-spfquery -ip=192.0.2.110 -sender=42-27@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r0-9}.%{d3} +all"
-result          /.*/ unknown
-smtp-comment    /^(perl|libspf)$/ /explanation .*/
-smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of local policy: Unknown mechanism found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of local policy: Unknown mechanism found) client-ip=192.0.2.110; envelope-from=42-27@10.spf1-test.mailzone.com; helo=10.spf1-test.mailzone.com;
+spfquery-error -ip=192.0.2.110 -sender=42-27@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r0-9}.%{d3} +all"
+exit-status     /.*/ 255
+stdout          /.*/ /^$/
+context         /.*/ Error setting local policy
+error-code      /.*/ (14) Invalid delimiter character
+diagnostic      /.*/ /Error: Invalid delimiter '0'/
 
-spfquery -ip=192.0.2.110 -sender=42-27@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r^-}.%{d3} +all"
-result          /.*/ unknown
-smtp-comment    perl /explanation .*/ : Reason: local policy
-smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of local policy: Unknown mechanism found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of local policy: Unknown mechanism found) client-ip=192.0.2.110; envelope-from=42-27@10.spf1-test.mailzone.com; helo=10.spf1-test.mailzone.com;
+spfquery-error -ip=192.0.2.110 -sender=42-27@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r^-}.%{d3} +all"
+exit-status     /.*/ 255
+stdout          /.*/ /^$/
+context         /.*/ Error setting local policy
+error-code      /.*/ (14) Invalid delimiter character
+diagnostic      /.*/ /Error: Invalid delimiter '\^'/
 
-spfquery -ip=192.0.2.110 -sender=42di27@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r:digit:}.%{d3} +all"
-result          /.*/ unknown
-smtp-comment    /^(perl|libspf)$/ /explanation .*/
-smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of local policy: Unknown mechanism found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of local policy: Unknown mechanism found) client-ip=192.0.2.110; envelope-from=42di27@10.spf1-test.mailzone.com; helo=10.spf1-test.mailzone.com;
+spfquery-error -ip=192.0.2.110 -sender=42di27@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r:digit:}.%{d3} +all"
+exit-status     /.*/ 255
+stdout          /.*/ /^$/
+context         /.*/ Error setting local policy
+error-code      /.*/ (14) Invalid delimiter character
+diagnostic      /.*/ /Error: Invalid delimiter ':'/
 
-spfquery -ip=192.0.2.110 -sender=42:27@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r:digit:}.%{d3} +all"
-result          /.*/ unknown
-smtp-comment    /^(perl|libspf)$/ /explanation .*/
-smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of local policy: Unknown mechanism found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of local policy: Unknown mechanism found) client-ip=192.0.2.110; envelope-from=42:27@10.spf1-test.mailzone.com; helo=10.spf1-test.mailzone.com;
+spfquery-error -ip=192.0.2.110 -sender=42:27@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r:digit:}.%{d3} +all"
+exit-status     /.*/ 255
+stdout          /.*/ /^$/
+context         /.*/ Error setting local policy
+error-code      /.*/ (14) Invalid delimiter character
+diagnostic      /.*/ /Error: Invalid delimiter ':'/
 
-spfquery -ip=192.0.2.110 -sender=42:27@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r:}.%{d3} +all"
-result          /.*/ unknown
-smtp-comment    /^(perl|libspf)$/ /explanation .*/
-smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of local policy: Unknown mechanism found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of local policy: Unknown mechanism found) client-ip=192.0.2.110; envelope-from=42:27@10.spf1-test.mailzone.com; helo=10.spf1-test.mailzone.com;
+spfquery-error -ip=192.0.2.110 -sender=42:27@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r:}.%{d3} +all"
+exit-status     /.*/ 255
+stdout          /.*/ /^$/
+context         /.*/ Error setting local policy
+error-code      /.*/ (14) Invalid delimiter character
+diagnostic      /.*/ /Error: Invalid delimiter ':'/
 
-spfquery -ip=192.0.2.110 -sender=4227@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1ro:}.%{d3} +all"
-result          /.*/ unknown
-smtp-comment    /^(perl|libspf)$/ /explanation .*/
-smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of local policy: Unknown mechanism found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of local policy: Unknown mechanism found) client-ip=192.0.2.110; envelope-from=4227@10.spf1-test.mailzone.com; helo=10.spf1-test.mailzone.com;
+spfquery-error -ip=192.0.2.110 -sender=4227@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1ro:}.%{d3} +all"
+exit-status     /.*/ 255
+stdout          /.*/ /^$/
+context         /.*/ Error setting local policy
+error-code      /.*/ (14) Invalid delimiter character
+diagnostic      /.*/ /Error: Invalid delimiter 'o'/
 
-spfquery -ip=192.0.2.110 -sender=42-27@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r-[]}.%{d3} +all"
-result          /.*/ unknown
-smtp-comment    /^(perl|libspf)$/ /explanation .*/
-smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of local policy: Unknown mechanism found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of local policy: Unknown mechanism found) client-ip=192.0.2.110; envelope-from=42-27@10.spf1-test.mailzone.com; helo=10.spf1-test.mailzone.com;
+spfquery-error -ip=192.0.2.110 -sender=42-27@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r-[]}.%{d3} +all"
+exit-status     /.*/ 255
+stdout          /.*/ /^$/
+context         /.*/ Error setting local policy
+error-code      /.*/ (14) Invalid delimiter character
+diagnostic      /.*/ /Error: Invalid delimiter '\['/
 
-spfquery -ip=192.0.2.110 -sender=42327@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r-[]3}.%{d3} +all"
-result          /.*/ unknown
-smtp-comment    /^(perl|libspf)$/ /explanation .*/
-smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of local policy: Unknown mechanism found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of local policy: Unknown mechanism found) client-ip=192.0.2.110; envelope-from=42327@10.spf1-test.mailzone.com; helo=10.spf1-test.mailzone.com;
+spfquery-error -ip=192.0.2.110 -sender=42327@10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:%{l1r-[]3}.%{d3} +all"
+exit-status     /.*/ 255
+stdout          /.*/ /^$/
+context         /.*/ Error setting local policy
+error-code      /.*/ (14) Invalid delimiter character
+diagnostic      /.*/ /Error: Invalid delimiter '\['/
 
 spfquery -ip=192.0.2.110 -sender=10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:01.%{d3} include:02.%{d3} include:06.%{d3} +all"
 result          /.*/ pass
@@ -1239,67 +1244,67 @@ header-comment  /.*/ spfquery: local policy designates 192.0.2.110 as permitted 
 received-spf    /.*/ Received-SPF: pass (spfquery: local policy designates 192.0.2.110 as permitted sender) client-ip=192.0.2.110; envelope-from=postmaster@10.spf1-test.mailzone.com; helo=10.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="include:servfail.%{d3}"
-result          /.*/ error
-smtp-comment    /.*/ /^/explanation .*//
+result          /.*/ temperror
+smtp-comment    /.*/ /^$/
 header-comment  perl spfquery: encountered temporary error during SPF processing of domain of 10.spf1-test.mailzone.com
 header-comment  /.*/ spfquery: encountered temporary error during SPF processing of local policy
-received-spf    /.*/ Received-SPF: error (spfquery: encountered temporary error during SPF processing of local policy) client-ip=192.0.2.200; envelope-from=postmaster@10.spf1-test.mailzone.com; helo=10.spf1-test.mailzone.com;
+received-spf    /.*/ Received-SPF: temperror (spfquery: encountered temporary error during SPF processing of local policy) client-ip=192.0.2.200; envelope-from=postmaster@10.spf1-test.mailzone.com; helo=10.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=10.spf1-test.mailzone.com -helo=10.spf1-test.mailzone.com -local="~all"
 result          /.*/ softfail
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
-smtp-comment    /.*/ /explanation .*/ : Reason: local policy
+smtp-comment    /.*/ explanation : Reason: local policy
 header-comment  /.*/ spfquery: transitioning local policy does not designate 192.0.2.200 as permitted sender
 received-spf    /.*/ Received-SPF: softfail (spfquery: transitioning local policy does not designate 192.0.2.200 as permitted sender) client-ip=192.0.2.200; envelope-from=postmaster@10.spf1-test.mailzone.com; helo=10.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.10 -sender=111.spf1-test.mailzone.com -helo=111.spf1-test.mailzone.com
-result          /.*/ pass
+result          /.*/ permerror
 smtp-comment    perl /explanation .*/ text: 111.spf1-test.mailzone.com MX mx01.spf1-test.mailzone.com A 192.0.2.10
 smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: domain of 111.spf1-test.mailzone.com designates 192.0.2.10 as permitted sender
-received-spf    /.*/ Received-SPF: pass (spfquery: domain of 111.spf1-test.mailzone.com designates 192.0.2.10 as permitted sender) client-ip=192.0.2.10; envelope-from=postmaster@111.spf1-test.mailzone.com; helo=111.spf1-test.mailzone.com;
+header-comment  /.*/ spfquery: error in processing during lookup of domain of 111.spf1-test.mailzone.com: Unknown mechanism found
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 111.spf1-test.mailzone.com: Unknown mechanism found) client-ip=192.0.2.10; envelope-from=postmaster@111.spf1-test.mailzone.com; helo=111.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=111.spf1-test.mailzone.com -helo=111.spf1-test.mailzone.com
-result          /.*/ fail
-smtp-comment    /.*/ /^/explanation .*/ text/
-header-comment  /.*/ spfquery: domain of 111.spf1-test.mailzone.com does not designate 192.0.2.200 as permitted sender
-received-spf    /.*/ Received-SPF: fail (spfquery: domain of 111.spf1-test.mailzone.com does not designate 192.0.2.200 as permitted sender) client-ip=192.0.2.200; envelope-from=postmaster@111.spf1-test.mailzone.com; helo=111.spf1-test.mailzone.com;
+result          /.*/ permerror
+smtp-comment    /.*/ /^$/
+header-comment  /.*/ spfquery: error in processing during lookup of domain of 111.spf1-test.mailzone.com: Unknown mechanism found
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 111.spf1-test.mailzone.com: Unknown mechanism found) client-ip=192.0.2.200; envelope-from=postmaster@111.spf1-test.mailzone.com; helo=111.spf1-test.mailzone.com;
 
 spfquery -ip=1.2.3.4 -sender=111.spf1-test.mailzone.com -helo=111.spf1-test.mailzone.com
-result          /.*/ /^unknown/
+result          /.*/ permerror
 smtp-comment    perl /explanation .*/ text: unrecognized mechanism gpg
 smtp-comment    /.*/ 
 header-comment  perl spfquery: encountered unrecognized mechanism during SPF processing of domain of 111.spf1-test.mailzone.com
 header-comment  /.*/ spfquery: error in processing during lookup of domain of 111.spf1-test.mailzone.com: Unknown mechanism found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 111.spf1-test.mailzone.com: Unknown mechanism found) client-ip=1.2.3.4; envelope-from=postmaster@111.spf1-test.mailzone.com; helo=111.spf1-test.mailzone.com; problem=Unknown mechanism found in "gpg".;
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 111.spf1-test.mailzone.com: Unknown mechanism found) client-ip=1.2.3.4; envelope-from=postmaster@111.spf1-test.mailzone.com; helo=111.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=112.spf1-test.mailzone.com -helo=112.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of domain of 112.spf1-test.mailzone.com: Invalid character found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 112.spf1-test.mailzone.com: Invalid character found) client-ip=192.0.2.200; envelope-from=postmaster@112.spf1-test.mailzone.com; helo=112.spf1-test.mailzone.com; problem=Invalid character found near "mp" in "mp3";
+header-comment  /.*/ spfquery: error in processing during lookup of domain of 112.spf1-test.mailzone.com: Unknown mechanism found
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 112.spf1-test.mailzone.com: Unknown mechanism found) client-ip=192.0.2.200; envelope-from=postmaster@112.spf1-test.mailzone.com; helo=112.spf1-test.mailzone.com;
 
 spfquery -ip=1.2.3.4 -sender=112.spf1-test.mailzone.com -helo=112.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of domain of 112.spf1-test.mailzone.com: Invalid character found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 112.spf1-test.mailzone.com: Invalid character found) client-ip=1.2.3.4; envelope-from=postmaster@112.spf1-test.mailzone.com; helo=112.spf1-test.mailzone.com; problem=Invalid character found near "mp" in "mp3";
+header-comment  /.*/ spfquery: error in processing during lookup of domain of 112.spf1-test.mailzone.com: Unknown mechanism found
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 112.spf1-test.mailzone.com: Unknown mechanism found) client-ip=1.2.3.4; envelope-from=postmaster@112.spf1-test.mailzone.com; helo=112.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=113.spf1-test.mailzone.com -helo=113.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of domain of 113.spf1-test.mailzone.com: Invalid character found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 113.spf1-test.mailzone.com: Invalid character found) client-ip=192.0.2.200; envelope-from=postmaster@113.spf1-test.mailzone.com; helo=113.spf1-test.mailzone.com; problem=Invalid character found near "mp" in "mp3:";
+header-comment  /.*/ spfquery: error in processing during lookup of domain of 113.spf1-test.mailzone.com: Unknown mechanism found
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 113.spf1-test.mailzone.com: Unknown mechanism found) client-ip=192.0.2.200; envelope-from=postmaster@113.spf1-test.mailzone.com; helo=113.spf1-test.mailzone.com;
 
 spfquery -ip=1.2.3.4 -sender=113.spf1-test.mailzone.com -helo=113.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of domain of 113.spf1-test.mailzone.com: Invalid character found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 113.spf1-test.mailzone.com: Invalid character found) client-ip=1.2.3.4; envelope-from=postmaster@113.spf1-test.mailzone.com; helo=113.spf1-test.mailzone.com; problem=Invalid character found near "mp" in "mp3:";
+header-comment  /.*/ spfquery: error in processing during lookup of domain of 113.spf1-test.mailzone.com: Unknown mechanism found
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 113.spf1-test.mailzone.com: Unknown mechanism found) client-ip=1.2.3.4; envelope-from=postmaster@113.spf1-test.mailzone.com; helo=113.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.10 -sender=114.spf1-test.mailzone.com -helo=114.spf1-test.mailzone.com
 result          /.*/ pass
@@ -1310,48 +1315,55 @@ received-spf    /.*/ Received-SPF: pass (spfquery: domain of 114.spf1-test.mailz
 
 spfquery -ip=192.0.2.200 -sender=114.spf1-test.mailzone.com -helo=114.spf1-test.mailzone.com
 result          /.*/ fail
-smtp-comment    /.*/ /^/explanation .*/ text/
+smtp-comment    /.*/ /^explanation text : Reason: mechanism$/
 header-comment  /.*/ spfquery: domain of 114.spf1-test.mailzone.com does not designate 192.0.2.200 as permitted sender
 received-spf    /.*/ Received-SPF: fail (spfquery: domain of 114.spf1-test.mailzone.com does not designate 192.0.2.200 as permitted sender) client-ip=192.0.2.200; envelope-from=postmaster@114.spf1-test.mailzone.com; helo=114.spf1-test.mailzone.com;
 
 spfquery -ip=1.2.3.4 -sender=114.spf1-test.mailzone.com -helo=114.spf1-test.mailzone.com
 result          /.*/ softfail
-smtp-comment    /.*/ /explanation .*/ text
+smtp-comment    /.*/ /^explanation text : Reason: mechanism$/
 header-comment  /.*/ spfquery: transitioning domain of 114.spf1-test.mailzone.com does not designate 1.2.3.4 as permitted sender
 received-spf    /.*/ Received-SPF: softfail (spfquery: transitioning domain of 114.spf1-test.mailzone.com does not designate 1.2.3.4 as permitted sender) client-ip=1.2.3.4; envelope-from=postmaster@114.spf1-test.mailzone.com; helo=114.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=115.spf1-test.mailzone.com -helo=115.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ pass
 smtp-comment    perl /explanation .*/: 115.spf1-test.mailzone.com A 192.0.2.200
 smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of domain of 115.spf1-test.mailzone.com: Invalid character found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 115.spf1-test.mailzone.com: Invalid character found) client-ip=192.0.2.200; envelope-from=postmaster@115.spf1-test.mailzone.com; helo=115.spf1-test.mailzone.com; problem=Invalid character found near "mp" in "mp3=yes";
+header-comment  /.*/ spfquery: domain of 115.spf1-test.mailzone.com designates 192.0.2.200 as permitted sender
+received-spf    /.*/ Received-SPF: pass (spfquery: domain of 115.spf1-test.mailzone.com designates 192.0.2.200 as permitted sender) client-ip=192.0.2.200; envelope-from=postmaster@115.spf1-test.mailzone.com; helo=115.spf1-test.mailzone.com;
 
 spfquery -ip=1.2.3.4 -sender=115.spf1-test.mailzone.com -helo=115.spf1-test.mailzone.com
-result          /.*/ unknown
+result          /.*/ fail
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
-smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of domain of 115.spf1-test.mailzone.com: Invalid character found
-received-spf    /.*/ Received-SPF: unknown (spfquery: error in processing during lookup of domain of 115.spf1-test.mailzone.com: Invalid character found) client-ip=1.2.3.4; envelope-from=postmaster@115.spf1-test.mailzone.com; helo=115.spf1-test.mailzone.com; problem=Invalid character found near "mp" in "mp3=yes";
+smtp-comment    /.*/ explanation : Reason: mechanism
+header-comment  /.*/ spfquery: domain of 115.spf1-test.mailzone.com does not designate 1.2.3.4 as permitted sender
+received-spf    /.*/ Received-SPF: fail (spfquery: domain of 115.spf1-test.mailzone.com does not designate 1.2.3.4 as permitted sender) client-ip=1.2.3.4; envelope-from=postmaster@115.spf1-test.mailzone.com; helo=115.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=116.spf1-test.mailzone.com -helo=116.spf1-test.mailzone.com
 result          /.*/ fail
 smtp-comment    /.*/ /explanation .*/
 header-comment  /.*/ spfquery: domain of 116.spf1-test.mailzone.com does not designate 192.0.2.200 as permitted sender
-received-spf    /.*/ Received-SPF: fail (spfquery: domain of 116.spf1-test.mailzone.com does not designate 192.0.2.200 as permitted sender) client-ip=192.0.2.200; envelope-from=postmaster@116.spf1-test.mailzone.com; helo=116.spf1-test.mailzone.com; problem=Warning: Mechanisms found after the "all:" mechanism will be ignored;
+received-spf    /.*/ Received-SPF: fail (spfquery: domain of 116.spf1-test.mailzone.com does not designate 192.0.2.200 as permitted sender) client-ip=192.0.2.200; envelope-from=postmaster@116.spf1-test.mailzone.com; helo=116.spf1-test.mailzone.com;
 
 spfquery -ip=1.2.3.4 -sender=116.spf1-test.mailzone.com -helo=116.spf1-test.mailzone.com
 result          /.*/ fail
 smtp-comment    /.*/ /explanation .*/
 header-comment  /.*/ spfquery: domain of 116.spf1-test.mailzone.com does not designate 1.2.3.4 as permitted sender
-received-spf    /.*/ Received-SPF: fail (spfquery: domain of 116.spf1-test.mailzone.com does not designate 1.2.3.4 as permitted sender) client-ip=1.2.3.4; envelope-from=postmaster@116.spf1-test.mailzone.com; helo=116.spf1-test.mailzone.com; problem=Warning: Mechanisms found after the "all:" mechanism will be ignored;
+received-spf    /.*/ Received-SPF: fail (spfquery: domain of 116.spf1-test.mailzone.com does not designate 1.2.3.4 as permitted sender) client-ip=1.2.3.4; envelope-from=postmaster@116.spf1-test.mailzone.com; helo=116.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.200 -sender=117.spf1-test.mailzone.com -helo=117.spf1-test.mailzone.com
-result          /.*/ StartError
-smtp-comment    /.*/ Context: Failed to query MAIL-FROM
-header-comment  /.*/ ErrorCode: (2) Could not find a valid SPF record
-received-spf    /.*/ EndError
+result          /.*/ none
+smtp-comment    /.*/ /^$/
+header-comment  /.*/ spfquery: domain of 117.spf1-test.mailzone.com does not provide an SPF record
+received-spf    /.*/ Received-SPF: none (spfquery: domain of 117.spf1-test.mailzone.com does not provide an SPF record) client-ip=192.0.2.200; envelope-from=postmaster@117.spf1-test.mailzone.com; helo=117.spf1-test.mailzone.com;
 
+# Missing HELO must not shift the recipient into the HELO field.
+spfquery -ip=192.0.2.33 -sender=20.spf1-test.mailzone.com -rcpt-to=foo@spf1-test.mailzone.com
+result          /.*/ pass,pass
+received-spf    /.*/ /envelope-from=postmaster@20\.spf1-test\.mailzone\.com;\s*$/
+
+# LIVE-DNS-ONLY
+# Historical external DNS records are not present in the test resolver.
 # From bug #99
 spfquery -sender=sadsdf@standardandpoors.com -ip=198.45.26.139 -helo=corpukmr3-5.mcgraw-hill.com
 result          /.*/ pass
