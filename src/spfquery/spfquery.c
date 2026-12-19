@@ -151,6 +151,7 @@ static struct option long_options[] = {
 	{"rcpt-to", 1, 0, 'r'},
 
 	{"debug", 2, 0, 'd'},
+	{"dns", 1, 0, 256},
 	{"local", 1, 0, 'l'},
 	{"trusted", 1, 0, 't'},
 	{"guess", 1, 0, 'g'},
@@ -235,6 +236,7 @@ help()
 	"    -guess <SPF mechanisms>    Default checks if no SPF record is found.\n"
 	"    -default-explanation <str> Default explanation string to use.\n"
 	"    -max-lookup <number>       Maximum number of DNS lookups to allow\n"
+	"    -dns test                  Use the built-in offline test DNS zone.\n"
 	"    -sanitize <0|1>            Clean up invalid characters in output?\n"
 	"    -name <domain name>        The name of the system doing the SPF\n"
 	"                               checking\n"
@@ -320,6 +322,7 @@ struct SPF_client_options_struct {
 	int			 max_lookup;
 	int			 sanitize;
 	int			 debug;
+	int                 test_dns;
 } SPF_client_options_t;
 
 typedef
@@ -336,6 +339,7 @@ int main( int argc, char *argv[] )
 	SPF_client_request_t	*req;
 
 	SPF_server_t	*spf_server = NULL;
+	SPF_dns_server_t *test_dns = NULL;
 	SPF_request_t	*spf_request = NULL;
 	SPF_response_t	*spf_response = NULL;
 	SPF_response_t	*spf_response_2mx = NULL;
@@ -387,6 +391,14 @@ int main( int argc, char *argv[] )
 			break;
 
 		switch (c) {
+			case 256:
+				if (strcmp(optarg, "test") != 0) {
+					fprintf(stderr, "Unknown DNS mode: %s\n", optarg);
+					FAIL_ERROR;
+				}
+				opts->test_dns = 1;
+				break;
+
 			case 'f':
 				opt_file = optarg;
 				break;
@@ -496,7 +508,16 @@ int main( int argc, char *argv[] )
 	 * set up the SPF configuration
 	 */
 
-	spf_server = SPF_server_new(SPF_DNS_CACHE, opts->debug);
+	if (opts->test_dns) {
+		test_dns = SPF_dns_test_new(NULL, NULL, opts->debug);
+		if (!test_dns)
+			FAIL_ERROR;
+		spf_server = SPF_server_new_dns(test_dns, opts->debug);
+	}
+	else
+		spf_server = SPF_server_new(SPF_DNS_CACHE, opts->debug);
+	if (!spf_server)
+		FAIL_ERROR;
 
 	if ( opts->rec_dom )
 		SPF_server_set_rec_dom( spf_server, opts->rec_dom );
@@ -703,6 +724,7 @@ int main( int argc, char *argv[] )
 	FREE_RESPONSE(spf_response);
 	FREE_REQUEST(spf_request);
 	FREE(spf_server, SPF_server_free);
+	FREE(test_dns, SPF_dns_free);
 
 	FREE(req, free);
 	FREE(opts, free);
