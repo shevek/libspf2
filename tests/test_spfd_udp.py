@@ -26,7 +26,7 @@ daemon = os.path.join(os.environ["top_builddir"], "src", "spfd", "spfd")
 for option in ("--setuser", "--setgroup", "--pathuser", "--pathgroup", "--pathmode",
                "-u", "-g", "-x", "-y", "-m"):
     result = subprocess.run([daemon, option, "0", "-p", str(port)],
-                            capture_output=True, timeout=3)
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=3)
     assert result.returncode == 1 and b"Unsupported" in result.stderr, option
 
 server = subprocess.Popen(

@@ -1,5 +1,6 @@
 require 5.005002;
 use strict;
+use Config;
 use ExtUtils::MakeMaker;
 
 my $cflags = q[-DHAVE_CONFIG_H];
@@ -18,8 +19,7 @@ WriteMakefile(
 	OPTIMIZE		=> $cflags,
 	# The in-tree library is not built yet when configure runs Makefile.PL.
 	# MYEXTLIB defers the link until make, retaining the library's SONAME.
-	# Fedora builds the shared library with libtool on Linux.
-	MYEXTLIB		=> '../src/libspf2/.libs/libspf2.so',
+	MYEXTLIB		=> "../src/libspf2/.libs/libspf2.$Config{so}",
 );
 
 sub MY::postamble {

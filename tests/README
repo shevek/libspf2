@@ -112,9 +112,21 @@ run_single_rfc_examples This shell script checks the tests from the
 
 Running the regression suite
 ----------------------------
-Run make check after building, or make -C tests check. The build checks
-use built-in DNS fixtures, not the network. Live DNS tests remain available
-via make -C tests check-live; their results depend on external DNS records.
+From a Git checkout, regenerate the build files with Autoconf, Automake
+and Libtool. The offline checks require Perl with Test::More and Python 3.
+The spfd test needs a UDP socket on loopback. No public DNS is required.
+
+    autoreconf -fi
+    ./configure
+    make
+    make -C tests check
+
+For the optional Perl bindings, configure with --enable-perl before
+building. On Linux, test the bindings against the in-tree library with
+
+    LD_LIBRARY_PATH="$PWD/src/libspf2/.libs" make -C perl test
+
+Run make -C tests check-live separately to query external DNS records.
 Each wrapper preserves Perl's exit status and writes the full diagnostic
 output to its own .out file. Historical assertion failures indicate work
 still needed on the fixtures or implementation; do not ignore them.
