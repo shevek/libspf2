@@ -246,7 +246,7 @@ SPF_request_query_record(SPF_request_t *spf_request,
 	if (err != SPF_E_SUCCESS) {
 		if (spf_record)
 			SPF_record_free(spf_record);
-		SPF_i_done(spf_response, spf_response->result, spf_response->reason, spf_response->err);
+		SPF_i_done(spf_response, spf_response->result, spf_response->reason, err);
 		return err;
 	}
 	/* Now, in theory, SPF_response_errors(spf_response) == 0 */
@@ -345,6 +345,9 @@ SPF_request_query_rcptto(SPF_request_t *spf_request,
 	SPF_record_t	*spf_record;
 	SPF_errcode_t	 err;
 	const char		*rcpt_to_dom;
+	const char *saved_cur_dom;
+	char *saved_rcpt_dom;
+	char saved_local_policy;
 	char			*record;
 	size_t			 len;
 
@@ -366,7 +369,6 @@ SPF_request_query_rcptto(SPF_request_t *spf_request,
 		rcpt_to_dom = rcpt_to;
 	else
 		rcpt_to_dom++;
-	spf_request->cur_dom = rcpt_to_dom;
 
 	len = sizeof(SPF_VER_STR) + 64 + strlen(rcpt_to_dom);
 	record = malloc(len);
@@ -377,6 +379,18 @@ SPF_request_query_rcptto(SPF_request_t *spf_request,
 					*spf_responsep, &spf_record,
 					record);
 	free(record);
-	return SPF_request_query_record(spf_request, *spf_responsep,
-					spf_record, err);
+	saved_cur_dom = spf_request->cur_dom;
+	saved_rcpt_dom = spf_request->rcpt_to_dom;
+	saved_local_policy = spf_request->use_local_policy;
+	spf_request->cur_dom = rcpt_to_dom;
+	spf_request->rcpt_to_dom = (char *)rcpt_to_dom;
+	spf_request->use_local_policy = 0;
+	err = SPF_request_query_record(spf_request, *spf_responsep, spf_record, err);
+	if (err == SPF_E_SUCCESS &&
+			SPF_response_result(*spf_responsep) == SPF_RESULT_PASS)
+		SPF_i_done(*spf_responsep, SPF_RESULT_PASS, SPF_REASON_2MX, err);
+	spf_request->cur_dom = saved_cur_dom;
+	spf_request->rcpt_to_dom = saved_rcpt_dom;
+	spf_request->use_local_policy = saved_local_policy;
+	return err;
 }

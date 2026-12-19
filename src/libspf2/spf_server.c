@@ -350,6 +350,12 @@ SPF_server_get_record(SPF_server_t *spf_server,
 retry:
 	rr_txt = SPF_dns_lookup(resolver, domain, rr_type, TRUE);
 
+	if (!rr_txt) {
+		spf_response->result = SPF_RESULT_TEMPERROR;
+		spf_response->reason = SPF_REASON_FAILURE;
+		return SPF_response_add_error(spf_response, SPF_E_NO_MEMORY,
+				"DNS lookup allocation failed for '%s'.", domain);
+	}
 	switch (rr_txt->herrno) {
 		case HOST_NOT_FOUND:
 			if (spf_server->debug > 0)
@@ -421,6 +427,8 @@ retry:
 				rr_type = ns_t_txt;
 				goto retry;
 			}
+			spf_response->result = SPF_RESULT_TEMPERROR;
+			spf_response->reason = SPF_REASON_FAILURE;
 			return SPF_response_add_error(spf_response, SPF_E_DNS_ERROR,
 					"Unknown DNS failure for '%s': %d.",
 					domain, herrno);
@@ -433,6 +441,8 @@ retry:
 			rr_type = ns_t_txt;
 			goto retry;
 		}
+		spf_response->result = SPF_RESULT_NONE;
+		spf_response->reason = SPF_REASON_FAILURE;
 		return SPF_response_add_error(spf_response, SPF_E_NOT_SPF,
 				"No TXT records returned from DNS lookup for '%s'",
 				domain);
@@ -489,9 +499,13 @@ retry:
 	SPF_dns_rr_free(rr_txt);
 
 	/* FIXME: support multiple versions */
-	if (err != SPF_E_SUCCESS)
-		return SPF_response_add_error(spf_response, SPF_E_NOT_SPF,
+	if (err != SPF_E_SUCCESS) {
+		spf_response->result = err == SPF_E_NO_MEMORY ?
+				SPF_RESULT_TEMPERROR : SPF_RESULT_PERMERROR;
+		spf_response->reason = SPF_REASON_FAILURE;
+		return SPF_response_add_error(spf_response, err,
 				"Failed to compile SPF record for '%s'", domain);
+	}
 
 	return SPF_E_SUCCESS;
 }

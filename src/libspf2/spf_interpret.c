@@ -597,6 +597,7 @@ SPF_record_interpret(SPF_record_t *spf_record,
 
 	/* Where to insert the local policy (whitelist) */
 	SPF_mech_t		*local_policy;	/* Not the local policy */
+	char saved_local_policy;
 	int				 found_all;		/* A crappy temporary. */
 
 	char			*buf = NULL;
@@ -1124,8 +1125,12 @@ SPF_record_interpret(SPF_record_t *spf_record,
 			/*
 			 * find out whether this configuration passes
 			 */
+			saved_local_policy = spf_request->use_local_policy;
+			if (mech->mech_type == MECH_INCLUDE)
+				spf_request->use_local_policy = 0;
 			err = SPF_record_interpret(spf_record_subr,
 							spf_request, spf_response, depth + 1);
+			spf_request->use_local_policy = saved_local_policy;
 			spf_request->cur_dom = save_cur_dom;
 			/* Now, if we were a redirect, the child called done()
 			 * and used spf_record_exp. In that case, we need not
@@ -1262,8 +1267,11 @@ SPF_record_interpret(SPF_record_t *spf_record,
 		 */
 
 		if ( mech == local_policy ) {
+			saved_local_policy = spf_request->use_local_policy;
+			spf_request->use_local_policy = 0;
 			err = SPF_record_interpret(spf_server->local_policy,
 							spf_request, spf_response, depth + 1);
+			spf_request->use_local_policy = saved_local_policy;
 
 			if ( spf_server->debug > 0 )
 				SPF_debugf( "local_policy:  executed SPF record:  %s  result: %s  reason: %s",
@@ -1271,9 +1279,11 @@ SPF_record_interpret(SPF_record_t *spf_record,
 							SPF_strresult( spf_response->result ),
 							SPF_strreason( spf_response->reason ) );
 
-			if (spf_response->result != SPF_RESULT_INVALID) {
+			/* Falling off the local policy is not a match. */
+			if (spf_response->reason != SPF_REASON_DEFAULT ||
+					spf_response->result != SPF_RESULT_NEUTRAL) {
 				SPF_FREE_LOOKUP_DATA();
-				return err;
+				return DONE(spf_response->result, SPF_REASON_LOCAL_POLICY, err);
 			}
 		}
 
