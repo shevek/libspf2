@@ -370,7 +370,14 @@ SPF_request_query_rcptto(SPF_request_t *spf_request,
 	else
 		rcpt_to_dom++;
 
-	len = sizeof(SPF_VER_STR) + 64 + strlen(rcpt_to_dom);
+	/* The domain is inserted literally into an SPF mechanism. */
+	len = strspn(rcpt_to_dom, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+			"abcdefghijklmnopqrstuvwxyz0123456789.-");
+	if (len == 0 || rcpt_to_dom[len] != '\0')
+		return SPF_i_done(*spf_responsep, SPF_RESULT_PERMERROR,
+				SPF_REASON_NONE, SPF_E_INVALID_CHAR);
+
+	len += sizeof(SPF_VER_STR) + 64;
 	record = malloc(len);
 	if (! record)
 		return SPF_E_NO_MEMORY;

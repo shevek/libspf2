@@ -28,6 +28,11 @@ test_response_error_SOURCES = test_response_error.c
 test_response_error_CPPFLAGS = -I$(top_srcdir)/src/include -I$(top_srcdir)/src
 test_response_error_LDADD = $(top_builddir)/src/libspf2/libspf2.la
 
+check_PROGRAMS += test_rcpt_domain
+TESTS += test_rcpt_domain
+test_rcpt_domain_CPPFLAGS = $(test_response_error_CPPFLAGS)
+test_rcpt_domain_LDADD = $(test_response_error_LDADD)
+
 # Live DNS tests depend on external records and are not build checks.
 EXTRA_DIST += run_single_live run_many_live
 
