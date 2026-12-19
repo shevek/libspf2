@@ -719,7 +719,15 @@ SPF_record_interpret(SPF_record_t *spf_record,
 	 * evaluate the mechanisms
 	 */
 
-#define SPF_ADD_DNS_MECH() do { spf_response->num_dns_mech++; } while(0)
+/* Charge only DNS terms, before expanding or looking them up. */
+#define SPF_ADD_DNS_MECH() \
+	do { \
+		if (spf_response->num_dns_mech >= spf_server->max_dns_mech) { \
+			SPF_FREE_LOOKUP_DATA(); \
+			return DONE_PERMERR(SPF_E_BIG_DNS); \
+		} \
+		spf_response->num_dns_mech++; \
+	} while (0)
 
 #define SPF_MAYBE_SKIP_CIDR() \
 	do { \
@@ -755,13 +763,6 @@ SPF_record_interpret(SPF_record_t *spf_record,
 
 	mech = spf_record->mech_first;
 	for (m = 0; m < spf_record->num_mech; m++) {
-
-		/* This is as good a place as any. */
-		/* XXX Rip this out and put it into a macro which can go into inner loops. */
-		if (spf_response->num_dns_mech > spf_server->max_dns_mech) {
-			SPF_FREE_LOOKUP_DATA();
-			return DONE(SPF_RESULT_PERMERROR, SPF_REASON_NONE, SPF_E_BIG_DNS);
-		}
 
 		data = SPF_mech_data(mech);
 		data_end = SPF_mech_end_data(mech);
@@ -1119,6 +1120,8 @@ SPF_record_interpret(SPF_record_t *spf_record,
 					SPF_FREE_LOOKUP_DATA();
 					return DONE_TEMPERR(SPF_E_NO_MEMORY);
 				}
+				/* Includes have their own result but share the DNS budget. */
+				spf_response->num_dns_mech = save_spf_response->num_dns_mech;
 				spf_response->spf_record_exp = spf_record;
 				SPF_ASSERT_NOTNULL(spf_response->spf_record_exp);
 			}
@@ -1154,6 +1157,7 @@ SPF_record_interpret(SPF_record_t *spf_record,
 				/* Set everything up properly again. */
 				spf_response_subr = spf_response;
 				spf_response = save_spf_response;
+				spf_response->num_dns_mech = spf_response_subr->num_dns_mech;
 				save_spf_response = NULL;
 
 				/* Rewrite according to prefix of include */

@@ -687,15 +687,15 @@ spfquery -ip=192.0.2.200 -sender=58.spf1-test.mailzone.com -helo=58.spf1-test.ma
 result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of domain of 58.spf1-test.mailzone.com: include: or redirect= caused unlimited recursion
-received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 58.spf1-test.mailzone.com: include: or redirect= caused unlimited recursion) client-ip=192.0.2.200; envelope-from=postmaster@58.spf1-test.mailzone.com; helo=58.spf1-test.mailzone.com;
+header-comment  /.*/ spfquery: error in processing during lookup of domain of 58.spf1-test.mailzone.com: Mechanisms used too many DNS lookups
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 58.spf1-test.mailzone.com: Mechanisms used too many DNS lookups) client-ip=192.0.2.200; envelope-from=postmaster@58.spf1-test.mailzone.com; helo=58.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.130 -sender=59.spf1-test.mailzone.com -helo=59.spf1-test.mailzone.com
 result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of domain of 59.spf1-test.mailzone.com: include: or redirect= caused unlimited recursion
-received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 59.spf1-test.mailzone.com: include: or redirect= caused unlimited recursion) client-ip=192.0.2.130; envelope-from=postmaster@59.spf1-test.mailzone.com; helo=59.spf1-test.mailzone.com;
+header-comment  /.*/ spfquery: error in processing during lookup of domain of 59.spf1-test.mailzone.com: Mechanisms used too many DNS lookups
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 59.spf1-test.mailzone.com: Mechanisms used too many DNS lookups) client-ip=192.0.2.130; envelope-from=postmaster@59.spf1-test.mailzone.com; helo=59.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.103 -sender=droid@70.spf1-test.mailzone.com -helo=70.spf1-test.mailzone.com
 result          /.*/ fail
@@ -973,8 +973,8 @@ spfquery -ip=192.0.2.98 -sender=droid@104.spf1-test.mailzone.com -helo=104.spf1-
 result          /.*/ permerror
 smtp-comment    /^(perl|libspf)$/ /explanation .*/
 smtp-comment    /.*/ 
-header-comment  /.*/ spfquery: error in processing during lookup of domain of 104.spf1-test.mailzone.com: include: or redirect= caused unlimited recursion
-received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 104.spf1-test.mailzone.com: include: or redirect= caused unlimited recursion) client-ip=192.0.2.98; envelope-from=droid@104.spf1-test.mailzone.com; helo=104.spf1-test.mailzone.com;
+header-comment  /.*/ spfquery: error in processing during lookup of domain of 104.spf1-test.mailzone.com: Mechanisms used too many DNS lookups
+received-spf    /.*/ Received-SPF: permerror (spfquery: error in processing during lookup of domain of 104.spf1-test.mailzone.com: Mechanisms used too many DNS lookups) client-ip=192.0.2.98; envelope-from=droid@104.spf1-test.mailzone.com; helo=104.spf1-test.mailzone.com;
 
 spfquery -ip=192.0.2.98 -sender=droid@110.spf1-test.mailzone.com -helo=110.spf1-test.mailzone.com
 result          /.*/ permerror
