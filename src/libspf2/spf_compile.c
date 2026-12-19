@@ -134,7 +134,7 @@ SPF_c_parse_cidr_ip6(SPF_response_t *spf_response,
 				unsigned char *maskp,
 				const char *src)
 {
-	int		 mask;
+	unsigned long mask;
 
 	/*
 	if (spf_server->debug > 2)
@@ -176,7 +176,7 @@ SPF_c_parse_cidr_ip4(SPF_response_t *spf_response,
 				unsigned char *maskp,
 				const char *src)
 {
-	int		 mask;
+	unsigned long mask;
 
 	/*
 	if (spf_server->debug > 2)

@@ -145,6 +145,26 @@ rec-in          /.*/ SPF record in:  v=spf1 a/32//128
 err-msg         /.*/ no errors
 rec-out         /.*/ SPF record:  v=spf1 a
 
+spftest spf "v=spf1 ip4:192.0.2.0/4294967297"
+rec-in          /.*/ SPF record in:  v=spf1 ip4:192.0.2.0/4294967297
+err-msg         /.*/ /Invalid IPv4 CIDR/
+rec-out         /.*/ Unknown
+
+spftest spf "v=spf1 ip6:2001:db8::/4294967297"
+rec-in          /.*/ SPF record in:  v=spf1 ip6:2001:db8::/4294967297
+err-msg         /.*/ /Invalid IPv6 CIDR/
+rec-out         /.*/ Unknown
+
+spftest spf "v=spf1 a/18446744073709551616//128"
+rec-in          /.*/ SPF record in:  v=spf1 a/18446744073709551616//128
+err-msg         /.*/ /Invalid IPv4 CIDR/
+rec-out         /.*/ Unknown
+
+spftest spf "v=spf1 mx/32//18446744073709551616"
+rec-in          /.*/ SPF record in:  v=spf1 mx/32//18446744073709551616
+err-msg         /.*/ /Invalid IPv6 CIDR/
+rec-out         /.*/ Unknown
+
 spftest spf "v=spf1 a/32//129"
 rec-in          /.*/ SPF record in:  v=spf1 a/32//129
 err-msg         /.*/ /Invalid IPv6 CIDR/
